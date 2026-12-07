@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "My Hifz – Quran Tracker",
+  "short_name": "My Hifz",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f7f1",
+  "theme_color": "#214d3c",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
