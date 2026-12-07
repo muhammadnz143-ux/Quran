@@ -1,7 +1,4 @@
 // Firebase client configuration. Access is controlled by the published Firestore rules.
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { getFirestore, collection, doc, onSnapshot, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 const config={apiKey:'AIzaSyBoFewJ3UJfN_D2GB1fm85iDHuVwn0Lc5A',authDomain:'quran-hifz-dac55.firebaseapp.com',projectId:'quran-hifz-dac55',storageBucket:'quran-hifz-dac55.firebasestorage.app',messagingSenderId:'445922532747',appId:'1:445922532747:web:9c30f22bc925af3793638e'};
 const copy=x=>JSON.parse(JSON.stringify(x));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -44,7 +41,61 @@ const meaningful=s=>!!(s.marks?.length||s.revisions?.length||Object.keys(s.days|
 const cacheKey=uid=>`my-hifz-cloud-v1:${uid}`;
 function load(uid){try{const x=JSON.parse(localStorage.getItem(cacheKey(uid))||'null');return x&&Array.isArray(x.pending)?x:null}catch{return null}}
 function mergePending(old,added){const m=new Map(old.map(x=>[x.key,x]));for(const x of added)m.set(x.key,x);return [...m.values()]}
+const LAST_ACCOUNT='my-hifz-last-account-v1';
+function remember(user){try{if(user)localStorage.setItem(LAST_ACCOUNT,JSON.stringify({uid:user.uid,email:user.email||user.displayName||'Google account'}));else localStorage.removeItem(LAST_ACCOUNT);}catch(e){}}
+function remembered(){try{const user=JSON.parse(localStorage.getItem(LAST_ACCOUNT)||'null');return user?.uid&&load(user.uid)?user:null;}catch(e){return null;}}
 export function startCloud(app){
+  const $=x=>document.getElementById(x);
+  const user=remembered();
+  let launching=false,connected=false;
+  function localStatus(message){
+    $('cloudIdentity').textContent=user?.email||'Guest · not signed in';
+    $('cloudStatus').textContent=message;
+    $('accountBtn').textContent=user?'Account !':'Sign in';
+    $('librarySyncLabel').textContent=user?'Cloud sync pending':'Saved on this device';
+    $('googleSignIn').disabled=true;
+    $('googleSignOut').hidden=true;
+    $('importGuest').hidden=true;
+    $('retryCloud').hidden=false;
+  }
+  if(user){
+    const cached=load(user.uid);
+    let baseline=records(app.apply(cached.state,{switching:true}));
+    app.setSession({save:state=>{
+      const next=records(state),disk=load(user.uid);
+      const pending=mergePending(disk?.pending||[],changes(baseline,next));
+      localStorage.setItem(cacheKey(user.uid),JSON.stringify({state,pending}));
+      baseline=next;
+      localStatus('Saved on this device · '+pending.length+' changes waiting for cloud sync.');
+    }});
+    localStatus('Offline account available · changes will sync after reconnecting and verifying your Google sign-in.');
+    app.ready();
+  }else if(!navigator.onLine){
+    localStatus('Offline guest mode. Sign in while online to prepare your account for offline use.');
+    app.ready();
+  }
+  async function launch(){
+    if(launching||connected||!navigator.onLine)return;
+    launching=true;
+    try{
+      const [a,b,c]=await Promise.all([
+        import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js'),
+        import('https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js')
+      ]);
+      connectCloud(app,{...a,...b,...c});
+      connected=true;
+    }catch(e){
+      console.error(e);
+      localStatus('Cloud unavailable. Changes stay on this device. Tap Retry sync when connected.');
+      app.ready();
+    }finally{launching=false;}
+  }
+  $('retryCloud').onclick=launch;
+  window.addEventListener('online',launch);
+  launch();
+}
+function connectCloud(app,{initializeApp,getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,getFirestore,collection,doc,onSnapshot,writeBatch}){
   const $=x=>document.getElementById(x), auth=getAuth(initializeApp(config)), db=getFirestore();
   const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
   let active=null,initialized=false,authBusy=false;
@@ -94,7 +145,7 @@ export function startCloud(app){
     s.baseline=next;updateStatus(s);flush(s);
   }
   async function flush(s){
-    if(active!==s||s.sending||!s.ready||s.error)return;
+    if(active!==s||s.sending||!s.ready||s.error||!navigator.onLine)return;
     // Read the durable queue again to include pending changes left by another tab.
     s.pending=load(s.user.uid)?.pending||s.pending;
     if(!s.pending.length){updateStatus(s);return;}
@@ -142,7 +193,7 @@ export function startCloud(app){
     active=s;const applied=app.apply(base,{switching:true});s.baseline=records(applied);
     app.setSession({save:state=>saveState(s,state)});controls();updateStatus(s);listen(s);
   }
-  onAuthStateChanged(auth,user=>{initialized=true;authBusy=false;switchUser(user);controls();},e=>{initialized=true;authBusy=false;status(errorText(e));controls();});
+  onAuthStateChanged(auth,user=>{initialized=true;authBusy=false;switchUser(user);remember(user);controls();app.ready();},e=>{initialized=true;authBusy=false;status(errorText(e));controls();app.ready();});
   $('googleSignIn').onclick=async()=>{if(authBusy)return;authBusy=true;controls();status('Opening Google sign-in…');try{await signInWithPopup(auth,provider)}catch(e){status(errorText(e));}finally{authBusy=false;controls();}};
   $('googleSignOut').onclick=async()=>{if(!active||authBusy)return;if(active.pending.length&&!confirm('Some changes have not synced yet. They will remain on this device for this account. Sign out anyway?'))return;authBusy=true;controls();try{await signOut(auth)}catch(e){status(errorText(e));}finally{authBusy=false;controls();}};
   $('retryCloud').onclick=()=>{const s=active;if(!s)return;s.error=null;listen(s);updateStatus(s);flush(s);};
