@@ -53,6 +53,8 @@ $('libraryBtn').onclick=()=>{$('library').hidden=!$('library').hidden;requestAni
 $('finishJuz').onclick=()=>logRevision(juz,[1,2,3,4]);$('undoRevision').onclick=undoLastRevision;$('undoProgress').onclick=undoLastRevision;$('logQuarter').onclick=()=>openQuarter();$('quarterJuz').onchange=updateQuarter;$('quarterNumber').onchange=updateQuarter;$('recordQuarter').onclick=recordQuarter;$('undoQuarter').onclick=undoQuarter;$('readQuarter').onclick=()=>{const j=+$('quarterJuz').value,q=+$('quarterNumber').value;close('quarterDialog');goto(j,Math.floor((q-1)*count(j)/4)+1)};
 $('replaceCurrent').onclick=()=>openReplace(juz);$('replaceJuz').onchange=()=>{$('resetJuz').disabled=!replacements[+$('replaceJuz').value];$('replaceFiles').value='';pending=[];$('preview').replaceChildren();$('applyReplace').disabled=true};$('replaceFiles').onchange=previewFiles;$('applyReplace').onclick=applyReplace;$('resetJuz').onclick=resetJuz;$('importAll').onclick=()=>$('allFiles').click();$('allFiles').onchange=()=>importAll($('allFiles').files[0]);$('backup').onclick=downloadBackup;$('restore').onclick=()=>$('restoreInput').click();$('restoreInput').onchange=()=>restoreBackup($('restoreInput').files[0]);
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||document.querySelector('dialog[open]'))return;if(e.key==='Escape'&&$('reader').classList.contains('pseudo-full')){toggleFull();fullscreenLabel()}if($('reader').hidden)return;if(e.key==='ArrowLeft'){e.preventDefault();turn(-1)}if(e.key==='ArrowRight'){e.preventDefault();turn(1)}if(e.key.toLowerCase()==='f'){e.preventDefault();toggleFull();setTimeout(fullscreenLabel,100)}});let touch=null;$('stage').addEventListener('touchstart',e=>{if(e.touches.length===1&&mode==='read'&&zoom===1)touch={x:e.touches[0].clientX,y:e.touches[0].clientY};else touch=null},{passive:true});$('stage').addEventListener('touchend',e=>{if(!touch)return;const dx=e.changedTouches[0].clientX-touch.x,dy=e.changedTouches[0].clientY-touch.y;touch=null;if(Math.abs(dx)>80&&Math.abs(dx)>Math.abs(dy)*1.6&&$('stage').scrollWidth<=$('stage').clientWidth+5)turn(dx<0?1:-1)},{passive:true});
+document.querySelector('main').inert=true;document.querySelector('header nav').inert=true;
+const unlockReader=()=>{document.querySelector('main').inert=false;document.querySelector('header nav').inert=false;};
 const readerReady=(async()=>{try{db=await openDB();for(const j of range(30)){const r=await dbOp('get',j);if(r?.files?.length)replacements[j]=r}}catch(e){toast('Image storage unavailable. Try Chrome or Edge.')}if(innerWidth<=800)$('library').hidden=true;goto(juz,page,false);renderProgress()})();
 
 // Cloud adapter: keep the existing reader and all its local controls intact.
@@ -69,8 +71,8 @@ function refreshCloudState(next, {switching=false, followPosition=false}={}) {
   return data;
 }
 $('accountBtn').onclick=()=>modal('accountDialog');
-readerReady.then(()=>import('./firebase-sync.js?v=1')).then(m=>m.startCloud({
+readerReady.then(()=>import('./firebase-sync.js?v=2')).then(m=>m.startCloud({
   get:()=>data, guest:readGuest, fresh:freshData,
   setSession:s=>{cloudSession=s}, apply:refreshCloudState,
-  notice:toast
-})).catch(e=>{console.error(e);$('cloudStatus').textContent='Cloud service could not load. Your guest records remain on this device. Reload when online.';$('accountBtn').textContent='Account !';});
+  notice:toast, ready:unlockReader
+})).catch(e=>{console.error(e);$('cloudStatus').textContent='Cloud service could not load. Reload when online before recording mistakes.';$('accountBtn').textContent='Account !';});
