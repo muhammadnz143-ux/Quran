@@ -33,24 +33,20 @@ function fullscreenLabel(){const on=!!document.fullscreenElement||$('reader').cl
 function revCount(j,q){return data.revisions.filter(r=>r.j===j&&r.q===q).length}function level(n){return n===0?0:n<=2?1:n<=5?2:n<=9?3:4}function renderProgress(){const root=$('revisionGrid');root.replaceChildren();for(const j of range(30)){const card=el('div','revision-card');card.append(el('b','',`Juz ${j}`));const qrow=el('div','quarters');for(const q of range(4)){const n=revCount(j,q),b=button(n?String(n):'·',()=>logRevision(j,[q]));b.dataset.level=level(n);b.title=`Log Juz ${j}, quarter ${q} (previous completions: ${n})`;b.setAttribute('aria-label',b.title);qrow.append(b)}card.append(qrow,button('✓ Whole Juz',()=>logRevision(j,[1,2,3,4]),'grid-done'));root.append(card)}$('completionTotal').textContent=`${data.revisions.length} quarter completions`;renderTrackingSummary();renderMonthlyProgress();updateCounts()}
 let monthOffset=0;
 function renderMonthlyProgress(){
- const cal=$('calendar'), now=new Date(), first=new Date(now.getFullYear(),now.getMonth()+monthOffset,1,12), year=first.getFullYear(),month=first.getMonth(),days=new Date(year,month+1,0).getDate(), today=dayKey(now), counts={};
- for(const r of data.revisions){const k=dayKey(new Date(r.time));counts[k]=(counts[k]||0)+1}
- const colors=['#b91c1c','#f87171','#fdba74','#fde047','#86efac','#22c55e','#166534'],labels=['0','1','2','3','4','5–7','8+'];
- cal.className='monthly-calendar';cal.style.cssText='display:block;min-width:0;width:100%;';cal.replaceChildren();
- const head=el('div');head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0';
+ const cal=$('calendar'),now=new Date(),first=new Date(now.getFullYear(),now.getMonth()+monthOffset,1),year=first.getFullYear(),month=first.getMonth();
+ const records=Array.from({length:30},()=>[[],[],[],[]]);
+ for(const r of data.revisions){const d=new Date(r.time);if(d.getFullYear()===year&&d.getMonth()===month&&records[r.j-1]?.[r.q-1])records[r.j-1][r.q-1].push(d)}
+ const colors=['#991b1b','#dc5252','#d97706','#eab308','#15803d'];
+ cal.replaceChildren();cal.style.cssText='display:block;width:100%;min-width:0';
+ const head=el('div');head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;flex-wrap:wrap';
  const next=button('Next month →',()=>{monthOffset++;renderMonthlyProgress()});next.disabled=monthOffset>=0;
  head.append(button('← Previous month',()=>{monthOffset--;renderMonthlyProgress()}),el('strong','',first.toLocaleDateString(undefined,{month:'long',year:'numeric'})),next);cal.append(head);
- const grid=el('div');grid.style.cssText='display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px';
- for(const name of ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']){const e=el('div','',name);e.style.cssText='text-align:center;font-size:12px';grid.append(e)}
- for(let i=0;i<(first.getDay()+6)%7;i++)grid.append(el('div'));
- let total=0,met=0,active=0,elapsed=0;
- for(let d=1;d<=days;d++){const k=dayKey(new Date(year,month,d,12)),n=counts[k]||0,future=k>today,level=n>=8?6:n>=5?5:n;
- if(!future){elapsed++;total+=n;if(n>=4)met++;if(n>0)active++}
- const cell=el('div');cell.style.cssText='min-height:46px;border-radius:6px;padding:5px;text-align:center;display:flex;flex-direction:column;justify-content:center;'+(future?'border:1px solid #aaa;opacity:.5;':'background:'+colors[level]+';color:'+(level===0||level===6?'#fff':'#172019')+';');
- cell.append(el('strong','',String(d)),el('small','',future?'—':n+' q'));cell.title=k+' · '+(future?'Future date':n+' quarters revised');grid.append(cell)}
- cal.append(grid);const summary=el('p','',total+' quarters · '+(total/4)+' Juz equivalents · '+met+'/'+elapsed+' days reached target · '+active+' active days');cal.append(summary);
- const legend=el('div');legend.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:10px 0';
- colors.forEach((c,i)=>{const item=el('span','',labels[i]+' q');item.style.cssText='background:'+c+';color:'+(i===0||i===6?'#fff':'#172019')+';padding:4px 8px;border-radius:5px';legend.append(item)});cal.append(legend);
+ const grid=el('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:8px';
+ const details=el('div');details.setAttribute('aria-live','polite');let total=0,met=0,credited=0;
+ records.forEach((qs,i)=>{qs.forEach(q=>q.sort((a,b)=>a-b));const n=Math.min(...qs.map(q=>q.length));total+=n;credited+=Math.min(n,4);if(n>=4)met++;
+ const b=button('',()=>{details.replaceChildren(el('strong','','Juz '+(i+1)+' · '+n+' complete revisions'));for(let k=0;k<n;k++){const d=new Date(Math.max(...qs.map(q=>q[k].getTime())));details.append(el('div','', 'Revision '+(k+1)+' · '+d.toLocaleString()))}if(!n)details.append(el('p','','No complete revisions this month.'));details.append(el('p','','Quarter counts: '+qs.map(q=>q.length).join(' / ')));});b.style.cssText='background:'+colors[Math.min(n,4)]+';color:'+(n===3||n===2?'#171717':'#fff')+';border:0;border-radius:8px;padding:12px 4px;display:flex;flex-direction:column;align-items:center;gap:4px';b.append(el('strong','','Juz '+(i+1)),el('span','',n+'/4'));grid.append(b)});
+ cal.append(el('p','',met+'/30 Juz achieved · '+credited+'/120 target revisions · '+total+' total complete revisions'),grid);
+ const legend=el('div');legend.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';['0 · Not revised','1 · Once','2 · Twice','3 · Almost there','4+ · Target achieved'].forEach((label,i)=>{const item=el('span','',label);item.style.cssText='background:'+colors[i]+';color:'+(i===2||i===3?'#171717':'#fff')+';padding:5px 8px;border-radius:5px';legend.append(item)});cal.append(legend,details);
 }
 function showProgress(){if(document.fullscreenElement)document.exitFullscreen();$('reader').classList.remove('pseudo-full');document.body.style.overflow='';$('reader').hidden=true;$('progress').hidden=false;renderProgress();if(innerWidth<=800)$('library').hidden=true}
 function openQuarter(j=juz,q=Math.min(4,Math.floor((page-1)*4/Math.max(1,count()))+1)){$('quarterJuz').value=j;$('quarterNumber').value=q;updateQuarter();modal('quarterDialog')}function updateQuarter(){const j=Number($('quarterJuz').value),q=Number($('quarterNumber').value),n=revCount(j,q);$('quarterTitle').textContent=`Juz ${j}`;$('quarterCount').textContent=`${n} quarter completions`;$('undoQuarter').disabled=!n}
