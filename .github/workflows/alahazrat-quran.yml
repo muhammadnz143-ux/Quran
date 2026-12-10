@@ -1,0 +1,80 @@
+name: Build Alahazrat 15-line Quran
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/alahazrat-quran.yml']
+permissions:
+  contents: write
+concurrency:
+  group: alahazrat-quran-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pymupdf requests
+      - name: Download and render the original PDFs
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import fitz, requests, zipfile, json, hashlib
+          from requests.adapters import HTTPAdapter
+          from urllib3.util.retry import Retry
+          root=Path('quran-alahazrat')
+          root.mkdir(exist_ok=True)
+          s=requests.Session()
+          s.mount('https://',HTTPAdapter(max_retries=Retry(total=4,backoff_factor=2,status_forcelist=[429,500,502,503,504])))
+          s.headers['User-Agent']='My Hifz Quran reader (source: alahazrat.net)'
+          manifest={'edition':'alahazrat-qudratullah-15-lines-v1','source':'https://alahazrat.net/book-category/al-quran-arabic-15-lines/','juz':{},'pdf_sha256':{}}
+          with zipfile.ZipFile('alahazrat-15-line-quran.zip','w',compression=zipfile.ZIP_STORED) as z:
+              for j in range(1,31):
+                  n=f'{j:02}'
+                  url=f'https://alahazrat.net/wp-content/upload/Al-Quran-Arabic/para{n}/para{n}.pdf'
+                  res=s.get(url,timeout=(20,180));res.raise_for_status()
+                  assert res.content.startswith(b'%PDF'), f'Juz {j}: not a PDF'
+                  manifest['pdf_sha256'][str(j)]=hashlib.sha256(res.content).hexdigest()
+                  with fitz.open(stream=res.content,filetype='pdf') as doc:
+                      assert 15<=len(doc)<=30,(j,len(doc))
+                      if j==1: assert len(doc)==22
+                      if j==30: assert len(doc)==25
+                      folder=root/str(j);folder.mkdir(exist_ok=True)
+                      names=[]
+                      # Juz 1 PDF starts with a decorative cover, verified against the source.
+                      for i in range(1 if j==1 else 0,len(doc)):
+                          page=doc[i]; assert page.rect.height>page.rect.width,(j,i)
+                          pix=page.get_pixmap(matrix=fitz.Matrix(1800/page.rect.height,1800/page.rect.height),alpha=False)
+                          name=f'page-{len(names)+1:02}.jpg'
+                          path=folder/name
+                          path.write_bytes(pix.tobytes('jpeg',jpg_quality=94))
+                          z.write(path,f'{j}/{name}');names.append(name)
+                      manifest['juz'][str(j)]=names
+                      print(f'Juz {j}: {len(names)} pages',flush=True)
+              total=sum(map(len,manifest['juz'].values()))
+              assert 590<=total<=630,total
+              manifest['total']=total
+              (root/'manifest.json').write_text(json.dumps(manifest,indent=2))
+              z.write(root/'manifest.json','manifest.json')
+          print('Total Quran pages:',total)
+          PY
+      - name: Save all 30 Juz in a GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view alahazrat-15-line-v1 >/dev/null 2>&1 || gh release create alahazrat-15-line-v1 --title "Alahazrat 15-line Quran" --notes "Source: https://alahazrat.net/book-category/al-quran-arabic-15-lines/ . Original scan layout and source attribution retained."
+          gh release upload alahazrat-15-line-v1 alahazrat-15-line-quran.zip --clobber
+      - name: Commit individual pages and manifest
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add quran-alahazrat
+          if ! git diff --cached --quiet; then
+            git commit -m "Add Alahazrat 15-line Quran scans and manifest"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
