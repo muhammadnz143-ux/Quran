@@ -52,11 +52,11 @@ function fullscreenLabel(){const on=!!document.fullscreenElement||$('reader').cl
 function revCount(j,q){return data.revisions.filter(r=>r.j===j&&r.q===q&&activityOf(r)===activityMode).length}function level(n){return n===0?0:n<=2?1:n<=5?2:n<=9?3:4}function renderProgress(){const root=$('revisionGrid');root.replaceChildren();for(const j of range(30)){const card=el('div','revision-card');card.append(el('b','',`Juz ${j}`));const qrow=el('div','quarters');for(const q of range(4)){const n=revCount(j,q),b=button(n?String(n):'·',()=>logRevision(j,[q]));b.dataset.level=level(n);b.title=`Log Juz ${j}, quarter ${q} (previous completions: ${n})`;b.setAttribute('aria-label',b.title);qrow.append(b)}card.append(qrow,button('✓ Whole Juz',()=>logRevision(j,[1,2,3,4]),'grid-done'));root.append(card)}$('completionTotal').textContent=`${data.revisions.filter(r=>activityOf(r)===activityMode).length} quarter completions`;renderTrackingSummary();renderMonthlyProgress();renderActivityHeatmap();updateCounts()}
 let monthOffset=0;
 const activityOf=r=>r.activity||'manzil';
-let activityMode='manzil';try{const a=localStorage.getItem('hifz-activity-mode');if(['manzil','nazirah','sabaq'].includes(a))activityMode=a}catch{}
-const activityNames={manzil:'Manzil',nazirah:'Nazirah',sabaq:'Sabaq'};
+let activityMode='manzil';try{const a=localStorage.getItem('hifz-activity-mode');if(['manzil','nazirah'].includes(a))activityMode=a}catch{}
+const activityNames={manzil:'Manzil',nazirah:'Nazira'};
 const activitySelect=el('select');activitySelect.setAttribute('aria-label','Reading activity');for(const [v,t] of Object.entries(activityNames)){const o=el('option','',t);o.value=v;activitySelect.append(o)}activitySelect.value=activityMode;
 $('trackLabel').replaceWith(activitySelect);activitySelect.id='trackLabel';
-function changeActivity(v){activityMode=v;activitySelect.value=v;try{localStorage.setItem('hifz-activity-mode',v)}catch{}renderQuickTrack();renderProgress()}
+function changeActivity(v){if(!Object.hasOwn(activityNames,v))return;activityMode=v;activitySelect.value=v;try{localStorage.setItem('hifz-activity-mode',v)}catch{}renderQuickTrack();renderProgress()}
 activitySelect.onchange=()=>changeActivity(activitySelect.value);
 let heatMode='manzil',heatOffset=0,heatYear=false;
 const heatRoot=el('section');$('calendar').parentElement.before(heatRoot);
@@ -67,9 +67,9 @@ function renderActivityHeatmap(){
  controls.append(button(heatYear?'Monthly view':'Yearly view',()=>{heatYear=!heatYear;heatOffset=0;renderActivityHeatmap()}));heatRoot.append(controls);
  const now=new Date(),start=heatYear?new Date(now.getFullYear()+heatOffset,0,1):new Date(now.getFullYear(),now.getMonth()+heatOffset,1),end=heatYear?new Date(start.getFullYear()+1,0,1):new Date(start.getFullYear(),start.getMonth()+1,1);
  const nav=el('div');nav.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0';const next=button('Next →',()=>{heatOffset++;renderActivityHeatmap()});next.disabled=heatOffset>=0;nav.append(button('← Previous',()=>{heatOffset--;renderActivityHeatmap()}),el('strong','',start.toLocaleDateString(undefined,heatYear?{year:'numeric'}:{year:'numeric',month:'long'})),next);heatRoot.append(nav);
- const targets={manzil:4,nazirah:2,sabaq:0.25};try{Object.assign(targets,JSON.parse(localStorage.getItem('hifz-daily-targets')||'{}'))}catch{}
+ const targets={manzil:2,nazirah:3};
  const targetRow=el('div');targetRow.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:8px 0';
- for(const v of Object.keys(targets)){const l=el('label','',activityNames[v]+' target (Juz) '),i=el('input');i.type='number';i.min='.25';i.step='.25';i.max='30';i.value=targets[v];i.style.width='70px';i.onchange=()=>{if(+i.value>0&&+i.value<=30){targets[v]=+i.value;try{localStorage.setItem('hifz-daily-targets',JSON.stringify(targets))}catch{}renderActivityHeatmap()}};l.append(i);targetRow.append(l)}heatRoot.append(targetRow);
+ targetRow.append(el('strong','','Daily targets: Manzil 2 Juz · Nazira 3 Juz'));heatRoot.append(targetRow);
  const byDay=new Map();for(const r of data.revisions){const k=dayKey(new Date(r.time));if(!byDay.has(k))byDay.set(k,[]);byDay.get(k).push(r)}
  const amount=(rs,v)=>rs.filter(r=>activityOf(r)===v).length/4;
  const color=(n,t)=>n===0?'#b91c1c':n<t*.5?'#ea580c':n<t*.75?'#eab308':n<t?'#86c96b':n===t?'#15803d':'#065f46';
@@ -81,7 +81,7 @@ function renderActivityHeatmap(){
  const b=button(heatYear?'':String(d.getDate()),()=>{details.replaceChildren(el('h3','',k));for(const v of Object.keys(targets)){const list=rs.filter(r=>activityOf(r)===v);details.append(el('p','',activityNames[v]+': '+amount(rs,v)+' Juz · '+(list.map(r=>'Juz '+r.j+' Q'+r.q).join(', ')||'No logs')))}});
  b.title=k+' · '+vs.map(v=>activityNames[v]+': '+amount(rs,v)).join(' · ');b.setAttribute('aria-label',b.title);b.disabled=future;b.style.cssText='min-width:0;padding:2px;border:0;border-radius:4px;color:white;background:'+(future?'#9ca3af':heatMode==='all'?'#374151':color(n,targets[heatMode]))+';'+(heatYear?'width:14px;height:14px;min-height:0':'min-height:42px');
  if(!heatYear&&!future&&heatMode!=='all')b.append(el('div','',String(n)));if(heatMode==='all'&&!future){for(const v of vs){const bar=el('div');bar.style.cssText='height:4px;margin:2px;background:'+color(amount(rs,v),targets[v]);b.append(bar)}}grid.append(b)}
- heatRoot.append(el('p','',active+' active days · '+met+' target days · '+total+' Juz logged'),grid,el('p','small','Red: none · orange: below half · yellow: 50–74% · light green: 75–99% · green: target · dark green: above target · grey: future. Combined bars: Manzil, Nazirah, Sabaq.'),details);
+ heatRoot.append(el('p','',active+' active days · '+met+' target days · '+total+' Juz logged'),grid,el('p','small','Red: none · orange: below half · yellow: 50–74% · light green: 75–99% · green: target · dark green: above target · grey: future. Combined bars: Manzil, Nazira.'),details);
  const modeRow=el('div');modeRow.append(el('p','','Juz and quarter tracker mode: '+activityNames[activityMode]));for(const [v,t] of Object.entries(activityNames))modeRow.append(button(t,()=>changeActivity(v)));heatRoot.append(modeRow);
 }
 
