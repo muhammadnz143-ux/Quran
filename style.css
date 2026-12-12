@@ -24,3 +24,30 @@ main{width:100%;max-width:none;flex:1;min-height:0;padding:0;gap:0;display:flex;
 .top nav{margin-left:auto}.top>#accountBtn{flex:none;background:#ffffff12;color:white;border-color:#ffffff50;padding:7px 8px;font-size:12px;min-height:38px}.top>#accountBtn[data-cloud="ok"]{background:#d9f1db;color:#214d3c}.top>#accountBtn[data-cloud="warn"]{color:#ffe4a0}@media(max-width:420px){.top>#accountBtn{font-size:11px;padding:5px 4px;min-height:34px}}
 
 .reader.focus-reading .page-stage{touch-action:pan-x pan-y;justify-content:safe center;align-items:flex-start;min-width:0}.reader.focus-reading #pageWrap{max-width:none}.reader.focus-reading .hint{display:none}
+
+/* Daily task buttons stay in the existing bottom navigation row, including focus/fullscreen. */
+.page-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(4px,1.5vw,16px);padding:3px 8px;background:#fff}
+.reader-nav-center{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.reader-task-group{display:flex;align-items:center;gap:6px;min-width:0}
+.reader-task-group.manzil{justify-content:flex-start}
+.reader-task-group.nazira{justify-content:flex-end}
+.reader-task-label{color:#52675b;text-transform:uppercase;font-size:10px;letter-spacing:.5px;font-weight:800;white-space:nowrap}
+.page-nav .reader-task-number{position:relative;display:grid;place-items:center;flex:none;min-height:38px;height:40px;min-width:44px;padding:1px 5px;font-size:24px;font-weight:850;line-height:1;border-radius:10px;font-variant-numeric:tabular-nums}
+.reader-task-number.is-pending{color:#991b1b;background:linear-gradient(145deg,#fff1f2,#fecaca);border:1px solid #e9a3a6}
+.reader-task-number.is-pending:hover{background:#fda4af}
+.reader-task-number.is-done{color:#166534;background:linear-gradient(145deg,#eaffec,#b8e8bf);border:1px solid #78bb89}
+.reader-task-number.is-done:hover{background:#a7deb0}
+.reader-task-number.is-done .task-digit{text-decoration:line-through;text-decoration-thickness:2px}
+.task-tick{position:absolute;right:2px;top:1px;font-size:12px;line-height:1;color:#166534}
+.reader-task-number.is-unset{background:#f4f6f4;color:#738579;border:1px dashed #bcc8bf;font-size:20px}
+.daily-history-card{border:1px solid #dce5df;border-radius:10px;padding:9px;background:#fbfdfb;display:grid;gap:7px}
+.daily-history-date{font-size:13px;color:#214d3c;overflow-wrap:anywhere}
+.daily-history-line{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.daily-history-label{font-size:12px;min-width:49px}.daily-history-label.nazirah{color:#03695f}.daily-history-label.manzil{color:#26733e}
+.history-juz{display:inline-flex;align-items:center;padding:3px 7px;border-radius:6px;font-weight:750;font-size:12px;white-space:nowrap}
+.history-juz.is-done.manzil{color:#14532d;background:#d9f4da;border:1px solid #a0d2a6}
+.history-juz.is-done.nazirah{color:#115e59;background:#d6f5eb;border:1px solid #95d6c6}
+.history-juz.is-pending{color:#991b1b;background:#fee2e2;border:1px solid #f4b3b3}
+.daily-history-none{color:#75867a;font-size:12px}.daily-plan-done:disabled{opacity:1;background:#dcfce7;color:#166534;border-color:#a0d2a6}
+@media(max-width:760px){.page-nav{gap:4px;padding:3px 5px}.reader-task-group{gap:3px}.reader-task-label{font-size:9px;letter-spacing:0}.page-nav .reader-task-number{min-width:35px;height:38px;font-size:21px;padding:1px 3px}.reader-nav-center{gap:3px}.reader-nav-center button{padding:4px 6px}}
+@media(max-width:570px){.page-nav{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:3px}.reader-task-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;max-width:104px;width:100%}.reader-task-group.nazira{justify-self:end}.reader-task-label{grid-column:1/-1;text-align:center;font-size:9px;line-height:10px}.page-nav .reader-task-number{width:100%;min-width:0;height:29px;min-height:29px;font-size:19px;padding:0 2px;border-radius:7px}.reader-nav-center .nav-word{display:none}.reader-nav-center button{min-width:29px;padding:4px 5px}.page-nav input{width:34px}.reader-nav-center label{font-size:11px}.task-tick{font-size:10px}}
