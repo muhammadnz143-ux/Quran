@@ -203,31 +203,37 @@ function dayTaskSlots(k,plans=data.dailyPlans||{}){
  return Array.from({length:4},(_,i)=>({i,a:i<2?'nazirah':'manzil',j:Number(plans[k]?.[i]||0)}));
 }
 function dailyFullLogs(k,logs=data.revisions){return fullJuzLogs(logs.filter(r=>dayKey(new Date(r.time))===k));}
+// Late task completions are assigned to their original plan date, but retain their actual reading timestamp.
+function taskLogDay(r){return /^carry-task-(\d{4}-\d{2}-\d{2})-/.exec(r.group||'')?.[1]||dayKey(new Date(r.time));}
+function plannedFullLogs(k,logs=data.revisions){return fullJuzLogs(logs.filter(r=>taskLogDay(r)===k));}
 function dayTaskStatuses(k,plans=data.dailyPlans||{},logs=data.revisions){
- const pool=dailyFullLogs(k,logs),seen=new Map();
+ const pool=plannedFullLogs(k,logs),seen=new Map();
  return dayTaskSlots(k,plans).map(x=>{const key=x.a+'|'+x.j,ordinal=(seen.get(key)||0)+1;seen.set(key,ordinal);const i=pool.findIndex(y=>y.a===x.a&&y.j===x.j);if(i>=0)pool.splice(i,1);return {...x,ordinal,done:!!x.j&&i>=0};});
 }
+function overdueTasks(today=dayKey(),plans=data.dailyPlans||{},logs=data.revisions){
+ return Object.keys(plans).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&k<today).sort().flatMap(k=>dayTaskStatuses(k,plans,logs).filter(x=>x.j&&!x.done).map(x=>({...x,k})));
+}
 function taskQuarterRecords(logs,k,a,j,ordinal,time){
- const rs=logs.filter(r=>activityOf(r)===a&&Number(r.j)===j&&dayKey(new Date(r.time))===k);
+ const rs=logs.filter(r=>activityOf(r)===a&&Number(r.j)===j&&taskLogDay(r)===k);
  const target=Math.min(...range(4).map(q=>rs.filter(r=>r.q===q).length))+1;
  if(target>ordinal)return [];
- const group='daily-task-'+k+'-'+a+'-'+j+'-'+target;
+ const group=(k===dayKey(new Date(time))?'daily-task-':'carry-task-')+k+'-'+a+'-'+j+'-'+target;
  return range(4).filter(q=>rs.filter(r=>r.q===q).length<target).map(q=>({id:group+'-'+q,group,j,q,time,activity:a}));
 }
 function taskLabel(a){return a==='manzil'?'Manzil':'Nazira';}
 function markDailyTask(i,k=dayKey()){
- if(k!==dayKey()){renderReaderTasks();renderDailyPlan();return;}
+ const today=dayKey();if(k>today){renderReaderTasks();renderDailyPlan();return;}
  const x=dayTaskStatuses(k)[i];if(!x?.j||x.done)return;
  const records=taskQuarterRecords(data.revisions,k,x.a,x.j,x.ordinal,new Date().toISOString());if(!records.length)return;
- const previousLast=lastRevision,previousDay=data.days[k];
- data.revisions.push(...records);data.days[k]=true;lastRevision={ids:records.map(r=>r.id),label:taskLabel(x.a)+' · Juz '+x.j};
- if(!save()){data.revisions=data.revisions.filter(r=>!records.some(n=>n.id===r.id));if(previousDay===undefined)delete data.days[k];else data.days[k]=previousDay;lastRevision=previousLast;renderReaderTasks();renderDailyPlan();return;}
+ const previousLast=lastRevision,previousDay=data.days[today];
+ data.revisions.push(...records);data.days[today]=true;lastRevision={ids:records.map(r=>r.id),label:taskLabel(x.a)+' · Juz '+x.j+(k<today?' · overdue':'')};
+ if(!save()){data.revisions=data.revisions.filter(r=>!records.some(n=>n.id===r.id));if(previousDay===undefined)delete data.days[today];else data.days[today]=previousDay;lastRevision=previousLast;renderReaderTasks();renderDailyPlan();return;}
  renderQuickTrack();renderProgress();if($('quarterDialog').open)updateQuarter();toast(taskLabel(x.a)+' · Juz '+x.j+' completed');
 }
 function undoDailyTask(i,k=dayKey()){
  if(k!==dayKey()){renderReaderTasks();renderDailyPlan();return;}
  const x=dayTaskStatuses(k)[i];if(!x?.done)return;
- const rs=dailyFullLogs(k).filter(y=>y.a===x.a&&y.j===x.j);
+ const rs=plannedFullLogs(k).filter(y=>y.a===x.a&&y.j===x.j);
  const group='daily-task-'+k+'-'+x.a+'-'+x.j+'-'+rs.length;
  const ids=data.revisions.filter(r=>r.group===group).map(r=>r.id);
  if(!ids.length||rs.length!==x.ordinal){toast('Already recorded. Existing revision history is preserved.');return;}
@@ -238,15 +244,24 @@ function undoDailyTask(i,k=dayKey()){
  renderQuickTrack();renderProgress();if($('quarterDialog').open)updateQuarter();toast('Completion undone');
 }
 function renderReaderTasks(){
- const k=dayKey(),ss=dayTaskStatuses(k);
+ const k=dayKey(),ss=dayTaskStatuses(k),overdue=overdueTasks(k);
  for(const a of ['manzil','nazirah']){
   const root=$(a==='manzil'?'readerManzil':'readerNazira');if(!root)continue;root.replaceChildren();
-  root.append(el('span','reader-task-label',taskLabel(a)));
+  const old=overdue.filter(x=>x.a===a);root.classList.toggle('has-overdue',old.length>0);root.append(el('span','reader-task-label',taskLabel(a)+(old.length?' · '+old.length+' left':'')));
   for(const x of ss.filter(v=>v.a===a)){
    const b=button('',()=>{if(!x.j){showProgress();return;}if(x.done)undoDailyTask(x.i,k);else markDailyTask(x.i,k);},'reader-task-number '+(x.j?(x.done?'is-done':'is-pending'):'is-unset'));
    b.type='button';b.append(el('span','task-digit',x.j?String(x.j):'+'));if(x.done)b.append(el('span','task-tick','✓'));
    b.setAttribute('aria-label',x.j?taskLabel(a)+' Juz '+x.j+(x.done?', completed':', mark completed'):'Set today’s '+taskLabel(a)+' task');
    if(x.j)b.setAttribute('aria-pressed',String(x.done));b.title=x.j?(x.done?'Completed · tap to undo a task-button completion':'Mark Juz '+x.j+' completed'):'Set today’s tasks';root.append(b);
+  }
+  if(old.length){
+   const backlog=el('div','reader-overdue-list');backlog.setAttribute('aria-label','Unfinished '+taskLabel(a)+' from previous days');
+   for(const x of old){
+    const b=button('',()=>markDailyTask(x.i,x.k),'reader-task-number is-overdue');
+    b.type='button';b.append(el('span','task-digit',String(x.j)),el('span','overdue-tag','Left'));
+    b.title=taskLabel(a)+' Juz '+x.j+' remaining from '+x.k+' · tap to complete';b.setAttribute('aria-label',b.title);backlog.append(b);
+   }
+   root.append(backlog);
   }
  }
 }
@@ -273,7 +288,11 @@ function renderDailyPlan(){
   for(const a of ['nazirah','manzil']){
    const line=el('div','daily-history-line');line.append(el('strong','daily-history-label '+a,taskLabel(a)));
    const done=rows.filter(x=>x.a===a);for(const x of done){const chip=el('span','history-juz is-done '+a,'Juz '+x.j+' ✓');chip.title=taskLabel(a)+' completed';line.append(chip);}
-   for(const x of ss.filter(x=>x.a===a&&x.j&&!x.done)){const chip=el('span','history-juz is-pending','Juz '+x.j+' ×');chip.title='Planned but not completed';line.append(chip);}
+   for(const x of ss.filter(x=>x.a===a&&x.j&&!x.done)){const chip=button('Juz '+x.j+' · Left',()=>markDailyTask(x.i,k),'history-juz is-pending');chip.title='Complete remaining task from '+k;line.append(chip);}
+   for(const x of ss.filter(x=>x.a===a&&x.j&&x.done)){
+    const late=logs.some(r=>taskLogDay(r)===k&&dayKey(new Date(r.time))>k&&activityOf(r)===a&&Number(r.j)===x.j);
+    if(late)line.append(el('span','history-juz is-done '+a,'Juz '+x.j+' ✓ late'));
+   }
    if(!done.length&&!ss.some(x=>x.a===a&&x.j&&!x.done))line.append(el('span','daily-history-none','None'));
    box.append(line);
   }
@@ -284,3 +303,4 @@ function renderDailyPlan(){
 }
 // Refresh today's badges after returning to the app or crossing midnight.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderReaderTasks();if(!$('progress').hidden)renderDailyPlan();}});
+let lastTaskDay=dayKey();setInterval(()=>{const k=dayKey();if(k!==lastTaskDay){lastTaskDay=k;renderReaderTasks();if(!$('progress').hidden)renderDailyPlan();}},30000);
