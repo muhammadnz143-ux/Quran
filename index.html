@@ -14,7 +14,7 @@
 .remaining-juz-strip::-webkit-scrollbar{display:none}
 .remaining-juz-strip button{flex:0 0 24px;height:25px;min-height:25px;padding:0;border:1px solid transparent;border-radius:5px;font-size:11px;font-weight:750;line-height:1;touch-action:manipulation}
 .remaining-juz-strip .strip-count{font-size:10px;font-weight:700;color:#536b5c;flex:none}
-.remaining-juz-strip .strip-reset{flex:0 0 auto;padding:0 5px;background:#fff;border-color:#d6e0d8}
+.remaining-juz-strip .strip-reset{flex:0 0 auto;padding:0 5px;background:#fff;border-color:#d6e0d8}.remaining-juz-strip .strip-undo{position:sticky;left:0;z-index:1;min-width:25px;font-size:16px;color:#214d3c;box-shadow:1px 0 3px #0002}.remaining-juz-strip .strip-undo:disabled{opacity:.5}
 .toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:safe center;padding:2px 3px;gap:3px;min-width:0}
 .toolbar::-webkit-scrollbar{display:none}
 .toolbar>*{flex:none}
@@ -82,7 +82,9 @@ stop.onclick=()=>{if(recorder?.state==='recording'){stop.disabled=true;recorder.
   function state(){
     const key=stripKey();if(cache.has(key))return cache.get(key);
     let x;try{x=JSON.parse(localStorage.getItem(key)||'null')}catch{}
-    if(!x||!Number.isFinite(x.start)||!Array.isArray(x.manual)){x={start:Date.now(),manual:[]};try{localStorage.setItem(key,JSON.stringify(x))}catch{}}
+    if(!x||!Number.isFinite(x.start)){x={start:Date.now(),undo:[]};try{localStorage.setItem(key,JSON.stringify(x))}catch{}}
+    // Old manual dismissals were never progress records. Restore those numbers, without inventing completions.
+    x.undo=Array.isArray(x.undo)?x.undo:[];delete x.manual;
     cache.set(key,x);return x;
   }
   function write(x){const key=stripKey();cache.set(key,x);try{localStorage.setItem(key,JSON.stringify(x))}catch{toast('Juz strip could not be saved on this device.');}}
@@ -106,20 +108,63 @@ stop.onclick=()=>{if(recorder?.state==='recording'){stop.disabled=true;recorder.
   const colors=range(30).map(j=>'hsl('+((j-1)*137.508%360).toFixed(1)+' '+(j%2?68:55)+'% '+(j%3===0?80:87)+'%)');
   function resetStrip(){
     if(!confirm('Start a new 30-Juz round? Your saved Nazira and Manzil history will stay unchanged.'))return;
-    write({start:Date.now(),manual:[]});lastSignature='';renderStrip();
+    write({start:Date.now(),undo:[]});lastSignature='';renderStrip();
+  }
+  function stripActivity(j,slots,selected){
+    const pending=slots.filter(x=>x.j===j&&!x.done);
+    return pending.find(x=>x.a===selected)||pending[0]||null;
+  }
+  function completeStripJuz(j){
+    const x=state(),key=stripKey();
+    if(completedSince(x.start).has(j))return;
+    const k=dayKey(),slot=stripActivity(j,dayTaskStatuses(k),activityMode);
+    const a=slot?.a||activityMode,before=new Set(data.revisions.map(r=>r.id));
+    if(slot){
+      // Use the exact same completion path as the lower daily-task button.
+      markDailyTask(slot.i,k);
+    }else{
+      const ordinal=dailyFullLogs(k).filter(r=>r.j===j&&r.a===a).length+1;
+      const records=taskQuarterRecords(data.revisions,k,a,j,ordinal,new Date().toISOString());
+      if(!records.length)return;
+      const previous=data.revisions,previousDay=data.days[k],previousLast=lastRevision;
+      data.revisions=[...previous,...records];data.days[k]=true;
+      lastRevision={ids:records.map(r=>r.id),label:taskLabel(a)+' · Juz '+j};
+      if(!save()){data.revisions=previous;if(previousDay===undefined)delete data.days[k];else data.days[k]=previousDay;lastRevision=previousLast;renderQuickTrack();renderProgress();return;}
+      renderQuickTrack();renderProgress();if($('quarterDialog').open)updateQuarter();
+      toast(taskLabel(a)+' · Juz '+j+' completed');
+    }
+    const ids=data.revisions.filter(r=>!before.has(r.id)&&Number(r.j)===j&&activityOf(r)===a).map(r=>r.id);
+    if(!ids.length||stripKey()!==key)return;
+    write({...x,undo:[...x.undo,{ids,j,a}]});lastSignature='';renderStrip();
+  }
+  function validUndo(x){
+    const ids=new Set(data.revisions.map(r=>r.id));
+    return x.undo.filter(u=>Array.isArray(u.ids)&&u.ids.length&&u.ids.some(id=>ids.has(id)));
+  }
+  function undoStripJuz(){
+    const x=state(),stack=validUndo(x),u=stack.pop();
+    if(!u)return;
+    const ids=new Set(u.ids),previous=data.revisions,previousLast=lastRevision;
+    data.revisions=previous.filter(r=>!ids.has(r.id));
+    if(lastRevision?.ids.some(id=>ids.has(id)))lastRevision=null;
+    if(!save()){data.revisions=previous;lastRevision=previousLast;return;}
+    write({...x,undo:stack});lastSignature='';
+    renderQuickTrack();renderProgress();if($('quarterDialog').open)updateQuarter();
+    toast(taskLabel(u.a)+' · Juz '+u.j+' completion undone');
   }
   function renderStrip(){
     if(document.querySelector('main').inert)return;
-    const x=state(),auto=completedSince(x.start),remaining=range(30).filter(j=>!x.manual.includes(j)&&!auto.has(j));
-    const signature=stripKey()+'|'+x.start+'|'+remaining.join(',');
+    const x=state(),auto=completedSince(x.start),remaining=range(30).filter(j=>!auto.has(j)),stack=validUndo(x),slots=dayTaskStatuses(dayKey());
+    const signature=stripKey()+'|'+x.start+'|'+remaining.join(',')+'|'+(stack.at(-1)?.ids.join(',')||'')+'|'+activityMode+'|'+slots.map(t=>[t.j,t.a,t.done].join(':')).join(',');
     if(signature===lastSignature)return;lastSignature=signature;
     const scroll=root.scrollLeft;root.replaceChildren();
     const countLabel=el('span','strip-count',remaining.length+'/30');
     countLabel.title='Juz remaining in this round';root.append(countLabel);
+    const undo=button('↶',undoStripJuz,'strip-reset strip-undo');undo.disabled=!stack.length;undo.title=stack.length?'Undo '+taskLabel(stack.at(-1).a)+' Juz '+stack.at(-1).j:'Undo last Juz-strip completion';undo.setAttribute('aria-label',undo.title);root.append(undo);
     for(const j of remaining){
-      const b=button(String(j),()=>{const y=state();write({...y,manual:[...new Set([...y.manual,j])]});renderStrip();},'strip-juz');
+      const b=button(String(j),()=>completeStripJuz(j),'strip-juz');
       b.style.background=colors[(j-1)%colors.length];b.style.color='#243b32';
-      b.title='Juz '+j+' — tap to remove from this round only';b.setAttribute('aria-label',b.title);root.append(b);
+      b.title='Complete '+taskLabel(stripActivity(j,slots,activityMode)?.a||activityMode)+' Juz '+j;b.setAttribute('aria-label',b.title);root.append(b);
     }
     if(!remaining.length)root.append(el('span','strip-count','Quran round complete'));
     const reset=button('↻',resetStrip,'strip-reset');reset.title='Reset the 30-Juz strip';reset.setAttribute('aria-label',reset.title);root.append(reset);
