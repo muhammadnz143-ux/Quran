@@ -1,11 +1,40 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#214d3c"><title>My Hifz · Quran tracker</title><link rel="stylesheet" href="style.css?v=7"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><style>#progress [hidden]{display:none!important}</style></head><body>
-<header class="top"><div class="brand"><span class="logo">ق</span><div><strong>My Hifz</strong><small>Your pages. Your progress.</small></div></div><nav><button id="progressBtn">▦ Progress</button><button id="mistakesBtn">Mistakes <b id="totalBadge">0</b></button><button id="libraryBtn">☰ Juz library</button></nav><button id="accountBtn" title="Google sign-in and cloud sync" aria-label="Account and cloud sync">Account</button></header>
-<main><aside id="library"><div class="eyebrow">MY QURAN</div><div class="heading"><h2>Juz library</h2><button id="hideLibrary" class="quiet">Hide ×</button></div><p>Read, recall, and strengthen.</p><div class="libtools"><button id="replaceCurrent" class="primary">＋ Replace Juz images</button><button id="importAll">Import complete Quran ZIP</button><input id="allFiles" type="file" accept=".zip" hidden></div><div class="libtools"><button id="downloadQuran" disabled>↓ Download original Quran</button><button id="downloadJuz" disabled>↓ Download original Juz</button><p id="offlineStatus" class="small" role="status">Preparing offline access…</p></div><div id="juzList" class="juz-list"></div><div class="foot"><b id="librarySyncLabel">Saved on this device</b><p>Sign in from Account to sync your mistakes and revision progress. Replacement scans remain on this device.</p><button id="backup">Download backup</button> <button id="restore">Restore backup</button><input type="file" id="restoreInput" accept=".json,application/json" hidden></div></aside>
-<section class="reader" id="reader"><div class="reader-head"><div><div class="heading"><h1 id="readerTitle">Juz 1</h1><span class="pill" id="juzMistakes">0 mistakes</span></div></div><div class="head-actions"><button id="editionBtn" title="Switch Quran edition">Original Quran</button><button id="focusRead" aria-pressed="false">Hide tools</button><button id="full" title="Fullscreen (F)">⛶ Full screen</button></div></div>
-<div class="toolbar"><div class="seg" aria-label="Reader mode"><button class="mode active" data-mode="read">Read</button><button class="mode" data-mode="mark">＋ Mark</button><button class="mode" data-mode="erase">Erase</button></div><button id="undo">Undo</button><button id="nextMistake">Next mistake →</button><label class="view">View <select id="view"><option value="fit">Fit page</option><option value="width">Fit width</option><option value="actual">Original size</option></select></label></div>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#214d3c"><title>My Hifz · Quran tracker</title><link rel="stylesheet" href="style.css?v=7"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><style>#progress [hidden]{display:none!important}</style><style>
+/* Reading-first compact controls. A single scrolling strip replaces the old heading controls. */
+.top{gap:3px;padding:3px 5px;justify-content:space-between;min-height:36px}
+.top nav{margin:0;flex:1;justify-content:space-evenly;gap:3px;overflow-x:auto}
+.top>button,.top nav button{font-size:11px;min-height:30px;padding:4px 5px;line-height:1.15;border-radius:7px;white-space:nowrap}
+.top>button{flex:none;background:#ffffff12;color:white;border-color:#ffffff50}
+.top #focusRead[aria-pressed="true"]{background:#d9f1db;color:#214d3c}
+.reader-head{padding:2px 4px;min-height:30px;gap:5px}
+.reader-head>div:first-child{flex:none}
+.reader-head .heading{gap:3px}
+.reader-head h1{font-size:13px}
+.reader-head .pill{display:none}
+.remaining-juz-strip{display:flex;align-items:center;gap:3px;flex:1;min-width:0;overflow-x:auto;white-space:nowrap;scrollbar-width:none;overscroll-behavior-x:contain}
+.remaining-juz-strip::-webkit-scrollbar{display:none}
+.remaining-juz-strip button{flex:0 0 24px;height:25px;min-height:25px;padding:0;border:1px solid transparent;border-radius:5px;font-size:11px;font-weight:750;line-height:1;touch-action:manipulation}
+.remaining-juz-strip .strip-count{font-size:10px;font-weight:700;color:#536b5c;flex:none}
+.remaining-juz-strip .strip-reset{flex:0 0 auto;padding:0 5px;background:#fff;border-color:#d6e0d8}
+.toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:safe center;padding:2px 3px;gap:3px;min-width:0}
+.toolbar::-webkit-scrollbar{display:none}
+.toolbar>*{flex:none}
+.toolbar button,.toolbar select{font-size:10px;min-height:29px;padding:3px 5px;line-height:1.15}
+.toolbar .seg{flex:none}
+.toolbar #undo,.toolbar [hidden]{display:none!important}
+.toolbar .compact-revision-status{font-size:10px;color:#52675b}
+.reader.focus-reading .reader-head{padding:2px 4px}
+body:has(.reader.pseudo-full) .top{position:relative;z-index:60}
+.reader.pseudo-full{position:relative;inset:auto;z-index:1;height:100%;padding:0;flex:1;min-width:0}
+.reader.pseudo-full[hidden]{display:none!important}
+@media(max-width:420px){.top>button,.top nav button{font-size:10px;padding:4px 3px}.top nav{gap:2px}.top{gap:2px;padding:3px}.reader-head h1{font-size:12px}.toolbar button,.toolbar select{font-size:10px;padding:3px 4px}}
+</style></head><body>
+<header class="top"><button id="full" title="Fullscreen (F)">⛶ Full screen</button><nav><button id="progressBtn">▦ Progress</button><button id="mistakesBtn">Mistakes <b id="totalBadge">0</b></button><button id="libraryBtn">☰ Juz library</button></nav><button id="focusRead" aria-pressed="false">Hide tools</button></header>
+<main><aside id="library"><div class="eyebrow">MY QURAN</div><div class="heading"><h2>Juz library</h2><button id="hideLibrary" class="quiet">Hide ×</button></div><p>Read, recall, and strengthen.</p><div class="libtools"><button id="accountBtn" title="Google sign-in and cloud sync">Account</button><button id="editionBtn" title="Switch Quran edition">Quran edition</button><button id="resetJuzStrip">Reset 30-Juz strip</button></div><div class="libtools"><button id="replaceCurrent" class="primary">＋ Replace Juz images</button><button id="importAll">Import complete Quran ZIP</button><input id="allFiles" type="file" accept=".zip" hidden></div><div class="libtools"><button id="downloadQuran" disabled>↓ Download original Quran</button><button id="downloadJuz" disabled>↓ Download original Juz</button><p id="offlineStatus" class="small" role="status">Preparing offline access…</p></div><div id="juzList" class="juz-list"></div><div class="foot"><b id="librarySyncLabel">Saved on this device</b><p>Sign in from Account in the Juz library to sync your mistakes and revision progress. Replacement scans remain on this device.</p><button id="backup">Download backup</button> <button id="restore">Restore backup</button><input type="file" id="restoreInput" accept=".json,application/json" hidden></div></aside>
+<section class="reader" id="reader"><div class="reader-head"><div><div class="heading"><h1 id="readerTitle">Juz 1</h1><span class="pill" id="juzMistakes">0 mistakes</span></div></div><div id="remainingJuzStrip" class="remaining-juz-strip" aria-label="Remaining Juz in this Quran round"></div></div>
+<div class="toolbar"><div class="seg" aria-label="Reader mode"><button class="mode active" data-mode="read">Read</button><button class="mode" data-mode="mark">＋ Mark</button><button class="mode" data-mode="erase">Erase</button></div><button id="undo" hidden tabindex="-1">Undo</button><button id="nextMistake">Next mistake</button><label class="view">View <select id="view"><option value="fit">Fit page</option><option value="width">Fit width</option><option value="actual">Original size</option></select></label></div>
 <div class="quick-track" aria-label="One-click revision tracker"><span class="track-label" id="trackLabel">Log revision</span><div id="quickQuarters" class="quick-quarters"></div><button id="finishJuz" class="primary" title="Log all four quarters as a new full Juz revision">✓ Juz</button><button id="undoRevision" aria-label="Undo last revision" title="Undo last revision" class="track-undo" disabled>↶</button><div class="zoom-controls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">＋</button></div><span id="trackStatus" role="status" aria-live="polite"></span></div><div class="hint" id="hint">Choose Mark and tap the mistake. Use Erase to remove a mark.</div><div id="reviewHint" class="warning" hidden>Some marks are from earlier scans. Review their positions before relying on them.</div>
 <div class="page-stage" id="stage"><div id="pageWrap"><img id="pageImg" alt="Quran page" draggable="false"><div id="marks"></div></div><div id="imageError" hidden>Unable to load this page. Check that the quran folder is present, or replace the Juz images.</div></div><div class="page-nav"><div id="readerManzil" class="reader-task-group manzil" aria-label="Today’s Manzil"></div><div class="reader-nav-center"><button id="prev" aria-label="Previous page"><span>←</span><span class="nav-word"> Previous</span></button><label><span class="nav-word">Page </span><input id="pageNum" type="number" min="1" value="1" aria-label="Page number"> / <span id="pageCount">19</span></label><button id="next" aria-label="Next page"><span class="nav-word">Next </span><span>→</span></button><span id="pageMistakes" class="small">0 mistakes</span></div><div id="readerNazira" class="reader-task-group nazira" aria-label="Today’s Nazira"></div></div>
-<div class="reader-foot"><span id="filename"></span><span>← / → pages · F fullscreen · Esc exit</span></div></section>
+<div class="reader-foot"><span id="filename"></span></div></section>
 <section id="progress" class="progress" hidden><div class="eyebrow">YOUR HIFZ JOURNEY</div><div class="heading"><h1>Juz revision map</h1><button id="backReading">← Back to reading</button></div><h2>Monthly Juz activity tracker</h2><p>Monthly target: four complete readings or revisions of each Juz, combining Manzil and Nazira. Tap any Juz to see its breakdown and dates.</p><div class="calendar-scroll"><div id="calendar"></div></div><h2 hidden>Quarter revision tracker</h2><p hidden>30 juz × 4 quarters = 120 entries. Tap any quarter or the Whole Juz button to record immediately. Each tap adds one revision; darker green means more completions.</p><div class="summary" hidden><strong id="completionTotal">0 quarter completions</strong><button id="logQuarter">More logging options</button><button id="undoProgress" disabled>↶ Undo log</button></div><div id="todayStats" class="today-stats" hidden></div><div class="legend" hidden><span data-level="0">0</span><span data-level="1">1–2</span><span data-level="2">3–5</span><span data-level="3">6–9</span><span data-level="4">10+</span></div><div id="revisionGrid" class="revision-grid" hidden></div><h2 hidden>Recent revisions</h2><div id="recentRevisions" class="recent-revisions" hidden></div><h2 id="progressMistakes">Total mistakes: 0</h2></section></main>
 <dialog id="editionDialog"><div class="heading"><h2>Quran edition</h2><button data-close="editionDialog" class="quiet">×</button></div><label>Choose your Quran <select id="editionSelect"><option value="original">Original Quran</option><option value="alahazrat">15-line Qudratullah (Alahazrat)</option><option value="hafizi">15-line Tarteel (previous edition)</option></select></label><p id="alaInfo" role="status" aria-live="polite"></p><p><a href="https://github.com/muhammadnz143-ux/Quran/releases/download/alahazrat-15-line-v1/alahazrat-15-line-quran.zip" target="_blank" rel="noopener">Download all 30 Alahazrat Juz (ZIP)</a> · <a href="https://alahazrat.net/book-category/al-quran-arabic-15-lines/" target="_blank" rel="noopener">Source</a></p><label>Install Alahazrat ZIP for offline reading <input id="alaZip" type="file" accept=".zip,application/zip"></label><hr><p id="hafiziInfo" role="status" aria-live="polite"></p><label>Install previous Tarteel ZIP (optional) <input id="hafiziZip" type="file" accept=".zip,application/zip"></label><p class="small">Import once per device. This does not replace your original Quran. Mistake marks and reading positions are separate for each edition; revision history is shared. A page spanning two Juz is included in both.</p><button data-close="editionDialog" class="primary">Done</button></dialog><dialog id="mistakeDialog"><div class="eyebrow">HIFZ NOTE</div><div class="heading"><h2>Mistake details</h2><button data-close="mistakeDialog" class="quiet">×</button></div><p id="mistakeLocation"></p><label>Note (optional)<textarea id="note" rows="4" placeholder="What do you need to revise?"></textarea></label><div id="reviewActions" hidden><label>Move to page <input type="number" id="movePage" min="1"></label><button id="reviewMark">Confirm position / page</button><p class="small">You can erase and re-mark if the text position has changed.</p></div><p id="markSaveStatus" class="small" role="status" aria-live="polite" hidden></p><div class="actions"><button id="deleteMark" class="danger">Delete mistake</button><button id="saveMark" class="primary">Save mistake</button></div></dialog>
 <dialog id="listDialog"><div class="eyebrow">REVISION LIST</div><div class="heading"><h2>My mistakes</h2><button data-close="listDialog" class="quiet">×</button></div><p>Tap a page to revisit a mistake. Delete a mark when you no longer need it.</p><label>Show mistakes <select id="mistakeFilter"><option value="all">All Juz</option><option value="current">Current Juz</option><option value="review">Needs review</option></select></label><div id="mistakeList" class="dialog-list"></div></dialog>
@@ -24,4 +53,85 @@ async function list(){try{const rows=(await op('getAll')).filter(x=>(x.edition||
 function minimise(){panel.hidden=true;g('recMini').hidden=!playing}function restore(){panel.hidden=false;g('recMini').hidden=true;list()}toggle.onclick=()=>panel.hidden?restore():minimise();g('recHide').onclick=minimise;g('recRestore').onclick=restore;g('recPause').onclick=()=>audio.paused?audio.play().catch(()=>{}):audio.pause();g('recPlaybackStop').onclick=clearAudio;g('recFilter').onchange=list;g('recMark').onclick=()=>{document.querySelector('.mode[data-mode="mark"]').click();minimise()};g('recDeleteAll').onclick=async()=>{if(recorder||opening||start.disabled){status.textContent='Finish saving the current recording first.';return}if(!confirm('Permanently delete all saved recordings from both Quran editions on this device? Mistakes and revision progress will remain.'))return;try{await op('clear');clearAudio();await list();status.textContent='All recordings deleted.'}catch(e){status.textContent='Could not delete recordings.'}};
 start.onclick=async()=>{if(opening||recorder)return;opening=true;start.disabled=true;try{if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Recording is not supported in this browser.');await dbp;stream=await navigator.mediaDevices.getUserMedia({audio:true});clearAudio();chunks=[];meta={id:crypto.randomUUID(),j:juz,p:page,edition,time:Date.now()};recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=async()=>{clearInterval(timer);const blob=new Blob(chunks,{type:recorder.mimeType||chunks[0]?.type||'audio/webm'});stream.getTracks().forEach(t=>t.stop());recorder=null;stream=null;toggle.classList.remove('recording');toggle.textContent='🎙';stop.disabled=true;try{if(!blob.size)throw Error('Empty recording');await op('put',{...meta,blob,duration:Math.round((Date.now()-meta.time)/1000)});status.textContent='Recording saved on this device.';await list()}catch(e){status.textContent='Could not save recording: '+e.message}finally{start.disabled=false}};recorder.start(1000);stop.disabled=false;toggle.classList.add('recording');toggle.textContent='■';status.textContent='Recording…';timer=setInterval(()=>{status.textContent='Recording · '+Math.floor((Date.now()-meta.time)/1000)+' s'},1000);panel.hidden=true}catch(e){stream?.getTracks().forEach(t=>t.stop());stream=null;recorder=null;start.disabled=false;status.textContent=e.message||'Microphone unavailable.'}finally{opening=false}};
 stop.onclick=()=>{if(recorder?.state==='recording'){stop.disabled=true;recorder.stop();status.textContent='Saving…'}};window.addEventListener('beforeunload',e=>{if(recorder){e.preventDefault();e.returnValue=''}});})();
+</script><script>
+(()=>{
+  // Keep existing undo logic accessible by keyboard, not as a reading toolbar button.
+  prevMistake.textContent='Last mistake';
+  prevMistake.title='Previous mistake in the selected list';
+  noteButton.hidden=true;
+  listButton.hidden=true; // The top Mistakes button opens this same list.
+  revisionStatus.classList.add('compact-revision-status');
+  document.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&!e.target?.closest?.('input,textarea,select,[contenteditable="true"]')&&!document.querySelector('dialog[open]')&&!$('reader').hidden){
+      e.preventDefault();$('undo').click();
+    }
+  });
+  const oldFocus=$('focusRead').onclick;
+  $('focusRead').onclick=()=>{if($('reader').hidden)showReader();oldFocus();};
+  const oldFull=$('full').onclick;
+  $('full').onclick=()=>{if($('reader').hidden)showReader();$('library').hidden=true;oldFull();};
+  // The fullscreen control stays in the header and remains available to exit.
+  const oldFullLabel=fullscreenLabel;
+  fullscreenLabel=function(){oldFullLabel();const on=!!document.fullscreenElement||$('reader').classList.contains('pseudo-full');$('full').textContent=on?'⛶ Exit full':'⛶ Full screen';$('full').setAttribute('aria-label',on?'Exit full screen':'Full screen');};
+  const root=$('remainingJuzStrip'), cache=new Map();
+  let lastSignature='';
+  function stripKey(){
+    let uid='guest';try{if(cloudSession)uid=JSON.parse(localStorage.getItem('my-hifz-last-account-v1')||'null')?.uid||'signed-in';}catch{}
+    return 'hifz-remaining-juz-v1:'+uid;
+  }
+  function state(){
+    const key=stripKey();if(cache.has(key))return cache.get(key);
+    let x;try{x=JSON.parse(localStorage.getItem(key)||'null')}catch{}
+    if(!x||!Number.isFinite(x.start)||!Array.isArray(x.manual)){x={start:Date.now(),manual:[]};try{localStorage.setItem(key,JSON.stringify(x))}catch{}}
+    cache.set(key,x);return x;
+  }
+  function write(x){const key=stripKey();cache.set(key,x);try{localStorage.setItem(key,JSON.stringify(x))}catch{toast('Juz strip could not be saved on this device.');}}
+  function completedSince(start){
+    // Match the existing full-Juz counting rule: four quarters of the SAME activity.
+    const groups=new Map(),done=new Set();
+    for(const r of data.revisions||[]){
+      const j=Number(r.j),q=Number(r.q),a=activityOf(r),t=Date.parse(r.time);
+      if(j<1||j>30||q<1||q>4||!Number.isFinite(t)||!['manzil','nazirah'].includes(a))continue;
+      const k=a+'|'+j;
+      if(!groups.has(k))groups.set(k,{j,quarters:[[],[],[],[]]});
+      groups.get(k).quarters[q-1].push(t);
+    }
+    for(const {j,quarters} of groups.values()){
+      for(const q of quarters)q.sort((a,b)=>a-b);
+      const n=Math.min(...quarters.map(q=>q.length));
+      if(n&&Math.max(...quarters.map(q=>q[n-1]))>=start)done.add(j);
+    }
+    return done;
+  }
+  const colors=['#f9d5d3','#fed7aa','#fce8a7','#d9edaa','#c9ead7','#c4e8ed','#d3e2fa','#e4d9f7','#f5d2e8','#e7dfcc'];
+  function resetStrip(){
+    if(!confirm('Start a new 30-Juz round? Your saved Nazira and Manzil history will stay unchanged.'))return;
+    write({start:Date.now(),manual:[]});lastSignature='';renderStrip();
+  }
+  function renderStrip(){
+    if(document.querySelector('main').inert)return;
+    const x=state(),auto=completedSince(x.start),remaining=range(30).filter(j=>!x.manual.includes(j)&&!auto.has(j));
+    const signature=stripKey()+'|'+x.start+'|'+remaining.join(',');
+    if(signature===lastSignature)return;lastSignature=signature;
+    const scroll=root.scrollLeft;root.replaceChildren();
+    const countLabel=el('span','strip-count',remaining.length+'/30');
+    countLabel.title='Juz remaining in this round';root.append(countLabel);
+    for(const j of remaining){
+      const b=button(String(j),()=>{const y=state();write({...y,manual:[...new Set([...y.manual,j])]});renderStrip();},'strip-juz');
+      b.style.background=colors[(j-1)%colors.length];b.style.color='#243b32';
+      b.title='Juz '+j+' — tap to remove from this round only';b.setAttribute('aria-label',b.title);root.append(b);
+    }
+    if(!remaining.length)root.append(el('span','strip-count','Quran round complete'));
+    const reset=button('↻',resetStrip,'strip-reset');reset.title='Reset the 30-Juz strip';reset.setAttribute('aria-label',reset.title);root.append(reset);
+    root.scrollLeft=scroll;
+  }
+  $('resetJuzStrip').onclick=resetStrip;
+  const oldRender=renderReaderTasks;
+  renderReaderTasks=function(){oldRender();renderStrip();};
+  // Cloud sign-in can change the active account after a render; refresh after unlock/status changes.
+  new MutationObserver(renderStrip).observe(document.querySelector('main'),{attributes:true,attributeFilter:['inert']});
+  new MutationObserver(renderStrip).observe($('accountBtn'),{childList:true,attributes:true,attributeFilter:['data-cloud']});
+  window.addEventListener('storage',e=>{if(e.key===stripKey()){cache.delete(e.key);lastSignature='';renderStrip();}});
+  renderStrip();
+})();
 </script></body></html>
