@@ -103,7 +103,7 @@ stop.onclick=()=>{if(recorder?.state==='recording'){stop.disabled=true;recorder.
     }
     return done;
   }
-  const colors=['#f9d5d3','#fed7aa','#fce8a7','#d9edaa','#c9ead7','#c4e8ed','#d3e2fa','#e4d9f7','#f5d2e8','#e7dfcc'];
+  const colors=range(30).map(j=>'hsl('+((j-1)*137.508%360).toFixed(1)+' '+(j%2?68:55)+'% '+(j%3===0?80:87)+'%)');
   function resetStrip(){
     if(!confirm('Start a new 30-Juz round? Your saved Nazira and Manzil history will stay unchanged.'))return;
     write({start:Date.now(),manual:[]});lastSignature='';renderStrip();
