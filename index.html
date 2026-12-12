@@ -1,14 +1,14 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#214d3c"><title>My Hifz · Quran tracker</title><link rel="stylesheet" href="style.css?v=7"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><style>#progress [hidden]{display:none!important}</style><style>
 /* Reading-first compact controls. A single scrolling strip replaces the old heading controls. */
 .top{gap:3px;padding:3px 5px;justify-content:space-between;min-height:36px}
-.top nav{margin:0;flex:1;justify-content:space-evenly;gap:3px;overflow-x:auto}
+.top nav{margin:0;flex:1;min-width:0;justify-content:safe center;gap:3px;overflow-x:auto}.top nav button{flex:none}.top #libraryBtn{flex:none;background:#e2efe3;color:#214d3c;border-color:#b8d3be;font-weight:750}.top #libraryBtn:focus-visible{outline-color:white}#library .heading{position:sticky;top:-1px;background:white;z-index:2;padding:4px 0;margin-bottom:8px}#library .juz-list{margin-bottom:12px}
 .top>button,.top nav button{font-size:11px;min-height:30px;padding:4px 5px;line-height:1.15;border-radius:7px;white-space:nowrap}
 .top>button{flex:none;background:#ffffff12;color:white;border-color:#ffffff50}
 .top #focusRead[aria-pressed="true"]{background:#d9f1db;color:#214d3c}
 .reader-head{padding:2px 4px;min-height:30px;gap:5px}
 .reader-head>div:first-child{flex:none}
 .reader-head .heading{gap:3px}
-.reader-head h1{font-size:13px}
+.reader-head h1{font-size:13px}#readerTitle{cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
 .reader-head .pill{display:none}
 .remaining-juz-strip{display:flex;align-items:center;gap:3px;flex:1;min-width:0;overflow-x:auto;white-space:nowrap;scrollbar-width:none;overscroll-behavior-x:contain}
 .remaining-juz-strip::-webkit-scrollbar{display:none}
@@ -28,9 +28,9 @@ body:has(.reader.pseudo-full) .top{position:relative;z-index:60}
 .reader.pseudo-full[hidden]{display:none!important}
 @media(max-width:420px){.top>button,.top nav button{font-size:10px;padding:4px 3px}.top nav{gap:2px}.top{gap:2px;padding:3px}.reader-head h1{font-size:12px}.toolbar button,.toolbar select{font-size:10px;padding:3px 4px}}
 </style></head><body>
-<header class="top"><button id="full" title="Fullscreen (F)">⛶ Full screen</button><nav><button id="progressBtn">▦ Progress</button><button id="mistakesBtn">Mistakes <b id="totalBadge">0</b></button><button id="libraryBtn">☰ Juz library</button></nav><button id="focusRead" aria-pressed="false">Hide tools</button></header>
-<main><aside id="library"><div class="eyebrow">MY QURAN</div><div class="heading"><h2>Juz library</h2><button id="hideLibrary" class="quiet">Hide ×</button></div><p>Read, recall, and strengthen.</p><div class="libtools"><button id="accountBtn" title="Google sign-in and cloud sync">Account</button><button id="editionBtn" title="Switch Quran edition">Quran edition</button><button id="resetJuzStrip">Reset 30-Juz strip</button></div><div class="libtools"><button id="replaceCurrent" class="primary">＋ Replace Juz images</button><button id="importAll">Import complete Quran ZIP</button><input id="allFiles" type="file" accept=".zip" hidden></div><div class="libtools"><button id="downloadQuran" disabled>↓ Download original Quran</button><button id="downloadJuz" disabled>↓ Download original Juz</button><p id="offlineStatus" class="small" role="status">Preparing offline access…</p></div><div id="juzList" class="juz-list"></div><div class="foot"><b id="librarySyncLabel">Saved on this device</b><p>Sign in from Account in the Juz library to sync your mistakes and revision progress. Replacement scans remain on this device.</p><button id="backup">Download backup</button> <button id="restore">Restore backup</button><input type="file" id="restoreInput" accept=".json,application/json" hidden></div></aside>
-<section class="reader" id="reader"><div class="reader-head"><div><div class="heading"><h1 id="readerTitle">Juz 1</h1><span class="pill" id="juzMistakes">0 mistakes</span></div></div><div id="remainingJuzStrip" class="remaining-juz-strip" aria-label="Remaining Juz in this Quran round"></div></div>
+<header class="top"><button id="full" title="Fullscreen (F)">⛶ Full screen</button><button id="libraryBtn" title="Open all 30 Juz" aria-label="Juz library" aria-controls="library">☰ Juz list</button><nav><button id="progressBtn">▦ Progress</button><button id="mistakesBtn">Mistakes <b id="totalBadge">0</b></button></nav><button id="focusRead" aria-pressed="false">Hide tools</button></header>
+<main><aside id="library"><div class="eyebrow">MY QURAN</div><div class="heading"><h2>Juz library</h2><button id="hideLibrary" class="quiet">Hide ×</button></div><div id="juzList" class="juz-list"></div><div class="libtools"><button id="accountBtn" title="Google sign-in and cloud sync">Account</button><button id="editionBtn" title="Switch Quran edition">Quran edition</button><button id="resetJuzStrip">Reset 30-Juz strip</button></div><div class="libtools"><button id="replaceCurrent" class="primary">＋ Replace Juz images</button><button id="importAll">Import complete Quran ZIP</button><input id="allFiles" type="file" accept=".zip" hidden></div><div class="libtools"><button id="downloadQuran" disabled>↓ Download original Quran</button><button id="downloadJuz" disabled>↓ Download original Juz</button><p id="offlineStatus" class="small" role="status">Preparing offline access…</p></div><div class="foot"><b id="librarySyncLabel">Saved on this device</b><p>Sign in from Account in the Juz library to sync your mistakes and revision progress. Replacement scans remain on this device.</p><button id="backup">Download backup</button> <button id="restore">Restore backup</button><input type="file" id="restoreInput" accept=".json,application/json" hidden></div></aside>
+<section class="reader" id="reader"><div class="reader-head"><div><div class="heading"><h1 id="readerTitle" role="button" tabindex="0" title="Open all 30 Juz" aria-label="Open Juz library" aria-controls="library">Juz 1</h1><span class="pill" id="juzMistakes">0 mistakes</span></div></div><div id="remainingJuzStrip" class="remaining-juz-strip" aria-label="Remaining Juz in this Quran round"></div></div>
 <div class="toolbar"><div class="seg" aria-label="Reader mode"><button class="mode active" data-mode="read">Read</button><button class="mode" data-mode="mark">＋ Mark</button><button class="mode" data-mode="erase">Erase</button></div><button id="undo" hidden tabindex="-1">Undo</button><button id="nextMistake">Next mistake</button><label class="view">View <select id="view"><option value="fit">Fit page</option><option value="width">Fit width</option><option value="actual">Original size</option></select></label></div>
 <div class="quick-track" aria-label="One-click revision tracker"><span class="track-label" id="trackLabel">Log revision</span><div id="quickQuarters" class="quick-quarters"></div><button id="finishJuz" class="primary" title="Log all four quarters as a new full Juz revision">✓ Juz</button><button id="undoRevision" aria-label="Undo last revision" title="Undo last revision" class="track-undo" disabled>↶</button><div class="zoom-controls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">＋</button></div><span id="trackStatus" role="status" aria-live="polite"></span></div><div class="hint" id="hint">Choose Mark and tap the mistake. Use Erase to remove a mark.</div><div id="reviewHint" class="warning" hidden>Some marks are from earlier scans. Review their positions before relying on them.</div>
 <div class="page-stage" id="stage"><div id="pageWrap"><img id="pageImg" alt="Quran page" draggable="false"><div id="marks"></div></div><div id="imageError" hidden>Unable to load this page. Check that the quran folder is present, or replace the Juz images.</div></div><div class="page-nav"><div id="readerManzil" class="reader-task-group manzil" aria-label="Today’s Manzil"></div><div class="reader-nav-center"><button id="prev" aria-label="Previous page"><span>←</span><span class="nav-word"> Previous</span></button><label><span class="nav-word">Page </span><input id="pageNum" type="number" min="1" value="1" aria-label="Page number"> / <span id="pageCount">19</span></label><button id="next" aria-label="Next page"><span class="nav-word">Next </span><span>→</span></button><span id="pageMistakes" class="small">0 mistakes</span></div><div id="readerNazira" class="reader-task-group nazira" aria-label="Today’s Nazira"></div></div>
@@ -66,6 +66,22 @@ stop.onclick=()=>{if(recorder?.state==='recording'){stop.disabled=true;recorder.
       e.preventDefault();$('undo').click();
     }
   });
+  // Navigation is separate from the remaining-Juz completion strip.
+  const library=$('library'), libraryButton=$('libraryBtn'), title=$('readerTitle');
+  function openJuzLibrary(){
+    if(document.querySelector('main').inert)return;
+    if(!library.hidden){library.hidden=true;requestAnimationFrame(sizePage);return;}
+    showReader();
+    renderLibrary();
+    library.hidden=false;
+    library.scrollTop=0;
+    requestAnimationFrame(sizePage);
+  }
+  libraryButton.onclick=openJuzLibrary;
+  title.onclick=openJuzLibrary;
+  title.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openJuzLibrary();}});
+  function libraryState(){const open=!library.hidden;libraryButton.setAttribute('aria-expanded',String(open));title.setAttribute('aria-expanded',String(open));}
+  new MutationObserver(libraryState).observe(library,{attributes:true,attributeFilter:['hidden']});libraryState();
   const oldFocus=$('focusRead').onclick;
   $('focusRead').onclick=()=>{if($('reader').hidden)showReader();oldFocus();};
   const oldFull=$('full').onclick;
@@ -179,4 +195,4 @@ stop.onclick=()=>{if(recorder?.state==='recording'){stop.disabled=true;recorder.
   window.addEventListener('storage',e=>{if(e.key===stripKey()){cache.delete(e.key);lastSignature='';renderStrip();}});
   renderStrip();
 })();
-</script><script src="smart-revision.js?v=1"></script></body></html>
+</script><script src="smart-revision.js?v=1"></script><style>@media(max-width:480px){#smartRevisionBtn{font-size:10px}.top nav{justify-content:flex-start}.top #libraryBtn{padding:4px 5px}}</style></body></html>
