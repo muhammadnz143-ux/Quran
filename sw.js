@@ -1,5 +1,5 @@
 'use strict';
-const SHELL='my-hifz-shell-v20', PAGES='my-hifz-offline-pages-v1', SDK='my-hifz-sdk-v1';
+const SHELL='my-hifz-shell-v21', PAGES='my-hifz-offline-pages-v1', SDK='my-hifz-sdk-v1';
 const scope=new URL(self.registration.scope);
 const local=p=>new URL(p,scope).href;
 const shell=['index.html','style.css?v=7','pages.js','app.js?v=17','firebase-sync.js?v=2','offline.js','manifest.webmanifest','icon.svg','smart-revision.js?v=1'].map(local);
