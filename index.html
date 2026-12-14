@@ -1,27 +1,370 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#214d3c"><title>My Hifz · Quran tracker</title><link rel="stylesheet" href="style.css?v=7"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><style>#progress [hidden]{display:none!important}</style></head><body>
-<header class="top"><div class="brand"><span class="logo">ق</span><div><strong>My Hifz</strong><small>Your pages. Your progress.</small></div></div><nav><button id="progressBtn">▦ Progress</button><button id="mistakesBtn">Mistakes <b id="totalBadge">0</b></button><button id="libraryBtn">☰ Juz library</button></nav><button id="accountBtn" title="Google sign-in and cloud sync" aria-label="Account and cloud sync">Account</button></header>
-<main><aside id="library"><div class="eyebrow">MY QURAN</div><div class="heading"><h2>Juz library</h2><button id="hideLibrary" class="quiet">Hide ×</button></div><p>Read, recall, and strengthen.</p><div class="libtools"><button id="replaceCurrent" class="primary">＋ Replace Juz images</button><button id="importAll">Import complete Quran ZIP</button><input id="allFiles" type="file" accept=".zip" hidden></div><div class="libtools"><button id="downloadQuran" disabled>↓ Download original Quran</button><button id="downloadJuz" disabled>↓ Download original Juz</button><p id="offlineStatus" class="small" role="status">Preparing offline access…</p></div><div id="juzList" class="juz-list"></div><div class="foot"><b id="librarySyncLabel">Saved on this device</b><p>Sign in from Account to sync your mistakes and revision progress. Replacement scans remain on this device.</p><button id="backup">Download backup</button> <button id="restore">Restore backup</button><input type="file" id="restoreInput" accept=".json,application/json" hidden></div></aside>
-<section class="reader" id="reader"><div class="reader-head"><div><div class="heading"><h1 id="readerTitle">Juz 1</h1><span class="pill" id="juzMistakes">0 mistakes</span></div></div><div class="head-actions"><button id="editionBtn" title="Switch Quran edition">Original Quran</button><button id="focusRead" aria-pressed="false">Hide tools</button><button id="full" title="Fullscreen (F)">⛶ Full screen</button></div></div>
-<div class="toolbar"><div class="seg" aria-label="Reader mode"><button class="mode active" data-mode="read">Read</button><button class="mode" data-mode="mark">＋ Mark</button><button class="mode" data-mode="erase">Erase</button></div><button id="undo">Undo</button><button id="nextMistake">Next mistake →</button><label class="view">View <select id="view"><option value="fit">Fit page</option><option value="width">Fit width</option><option value="actual">Original size</option></select></label></div>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#214d3c"><title>My Hifz · Quran tracker</title><link rel="stylesheet" href="style.css?v=7"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><style>#progress [hidden]{display:none!important}</style><style>
+/* Reading-first compact controls. A single scrolling strip replaces the old heading controls. */
+.top{gap:3px;padding:3px 5px;justify-content:space-between;min-height:36px}
+.top nav{margin:0;flex:1;min-width:0;justify-content:safe center;gap:3px;overflow-x:auto}.top nav button{flex:none}.top #libraryBtn{flex:none;background:#e2efe3;color:#214d3c;border-color:#b8d3be;font-weight:750}.top #libraryBtn:focus-visible{outline-color:white}#library .heading{position:sticky;top:-1px;background:white;z-index:2;padding:4px 0;margin-bottom:8px}#library .juz-list{margin-bottom:12px}
+.top>button,.top nav button{font-size:11px;min-height:30px;padding:4px 5px;line-height:1.15;border-radius:7px;white-space:nowrap}
+.top>button{flex:none;background:#ffffff12;color:white;border-color:#ffffff50}
+.top #focusRead[aria-pressed="true"]{background:#d9f1db;color:#214d3c}
+.reader-head{padding:2px 4px;min-height:30px;gap:5px}
+.reader-head>div:first-child{flex:none}
+.reader-head .heading{gap:3px}
+.reader-head h1{font-size:13px}#readerTitle{cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+.reader-head .pill{display:none}
+.remaining-juz-strip{display:flex;align-items:center;gap:3px;flex:1;min-width:0;overflow-x:auto;white-space:nowrap;scrollbar-width:none;overscroll-behavior-x:contain}
+.remaining-juz-strip::-webkit-scrollbar{display:none}
+.remaining-juz-strip button{flex:0 0 24px;height:25px;min-height:25px;padding:0;border:1px solid transparent;border-radius:5px;font-size:11px;font-weight:750;line-height:1;touch-action:manipulation}
+.remaining-juz-strip .strip-count{font-size:10px;font-weight:700;color:#536b5c;flex:none}
+.remaining-juz-strip .strip-reset{flex:0 0 auto;padding:0 5px;background:#fff;border-color:#d6e0d8}.remaining-juz-strip .strip-undo{position:sticky;left:0;z-index:1;min-width:25px;font-size:16px;color:#214d3c;box-shadow:1px 0 3px #0002}.remaining-juz-strip .strip-undo:disabled{opacity:.5}
+.toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:safe center;padding:2px 3px;gap:3px;min-width:0}
+.toolbar::-webkit-scrollbar{display:none}
+.toolbar>*{flex:none}
+.toolbar button,.toolbar select{font-size:10px;min-height:29px;padding:3px 5px;line-height:1.15}
+.toolbar .seg{flex:none}
+.toolbar #undo,.toolbar [hidden]{display:none!important}
+.toolbar .compact-revision-status{font-size:10px;color:#52675b}
+.reader.focus-reading .reader-head{padding:2px 4px}
+body:has(.reader.pseudo-full) .top{position:relative;z-index:60}
+.reader.pseudo-full{position:relative;inset:auto;z-index:1;height:100%;padding:0;flex:1;min-width:0}
+.reader.pseudo-full[hidden]{display:none!important}
+@media(max-width:420px){.top>button,.top nav button{font-size:10px;padding:4px 3px}.top nav{gap:2px}.top{gap:2px;padding:3px}.reader-head h1{font-size:12px}.toolbar button,.toolbar select{font-size:10px;padding:3px 4px}}
+
+/* Keep all four daily Juz badges visible in tablet, phone and focus layouts.
+   Use the actual reader width, including when the Juz library is open. */
+.reader{container-type:inline-size}
+.reader .page-nav{flex:0 0 auto;min-width:0;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);padding-bottom:max(3px,env(safe-area-inset-bottom,0px))}
+.reader .reader-task-group{min-width:0;align-items:center}
+.reader .reader-task-number{flex-shrink:0}
+/* Previous-day tasks stay in the existing bottom bar, never above the Quran page. */
+.reader .reader-task-group.has-overdue{overflow:hidden}
+.reader .reader-overdue-list{display:flex;align-items:center;gap:3px;min-width:0;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain}
+.reader .page-nav .reader-task-number.is-overdue{background:#b91c1c;color:#fff;border:1px solid #991b1b;display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:37px;padding:2px 4px;font-size:20px}
+.reader .reader-task-number.is-overdue:hover{background:#991b1b}
+.reader .overdue-tag{font-size:9px;line-height:1;font-weight:800;text-transform:uppercase}
+@container (max-width:680px){
+ .reader .reader-task-group.has-overdue{grid-template-columns:repeat(3,minmax(0,1fr));max-width:160px}
+ .reader .reader-task-group.has-overdue .reader-task-label{font-size:9px}
+ .reader .reader-overdue-list{width:100%;gap:2px}
+ .reader .page-nav .reader-task-number.is-overdue{min-width:100%;width:100%;font-size:17px;padding:1px}
+ .reader .overdue-tag{font-size:7px}
+}
+@container (max-width:360px){
+ .reader .page-nav .reader-task-number.is-overdue{font-size:15px}
+}
+
+@container (max-width:680px){
+ .reader .page-nav{gap:4px;padding-inline:4px}
+ .reader .reader-task-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;width:100%;max-width:130px}
+ .reader .reader-task-group.nazira{justify-self:end}
+ .reader .reader-task-label{grid-column:1/-1;text-align:center;font-size:10px;line-height:11px;letter-spacing:0}
+ .reader .page-nav .reader-task-number{width:100%;min-width:0;min-height:32px;height:34px;font-size:23px;padding:0 2px}
+ .reader .reader-nav-center{gap:3px}
+ .reader .reader-nav-center .nav-word{display:none}
+ .reader .reader-nav-center button{min-width:30px;padding:4px 6px}
+ .reader .page-nav input{width:36px}
+}
+@container (max-width:360px){
+ .reader .page-nav .reader-task-number{font-size:19px;height:30px;min-height:30px}
+ .reader .reader-nav-center button{min-width:26px;padding:3px 4px}
+ .reader .page-nav input{width:30px}
+ .reader .reader-nav-center label{font-size:11px}
+}
+/* Distraction-free fullscreen: the recorder floats over the entire Quran page. */
+#recShowTools{display:none}
+body:has(#reader.pseudo-full.focus-reading:not([hidden])) .top,
+body:has(#reader.pseudo-full.focus-reading:not([hidden])) #library,
+#reader.pseudo-full.focus-reading:not([hidden]) > :not(#stage){display:none!important}
+body:has(#reader.pseudo-full.focus-reading:not([hidden])) main{flex:1 1 0;min-height:0;width:100%;padding:0;gap:0}
+#reader.pseudo-full.focus-reading:not([hidden]){flex:1 1 0;width:100%;min-width:0;min-height:0;height:100%;padding:0;border:0}
+#reader.pseudo-full.focus-reading:not([hidden]) #stage{flex:1 1 0;min-height:0;width:100%;margin:0;padding:0;align-items:safe center}
+body:has(#reader.pseudo-full.focus-reading:not([hidden])) #recShowTools{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:4px 7px;border:0;border-left:1px solid #ffffff65;border-radius:5px;background:transparent;color:white;font-weight:700;font-size:12px;white-space:nowrap}
+body:has(#reader.pseudo-full.focus-reading:not([hidden])) #recShowTools:hover{background:#ffffff25}
+</style></head><body>
+<header class="top"><button id="full" title="Fullscreen (F)">⛶ Full screen</button><button id="libraryBtn" title="Open all 30 Juz" aria-label="Juz library" aria-controls="library">☰ Juz list</button><nav><button id="progressBtn">▦ Progress</button><button id="mistakesBtn">Mistakes <b id="totalBadge">0</b></button></nav><button id="focusRead" aria-pressed="false">Hide tools</button></header>
+<main><aside id="library"><div class="eyebrow">MY QURAN</div><div class="heading"><h2>Juz library</h2><button id="hideLibrary" class="quiet">Hide ×</button></div><div id="juzList" class="juz-list"></div><div class="libtools"><button id="accountBtn" title="Google sign-in and cloud sync">Account</button><button id="editionBtn" title="Switch Quran edition">Quran edition</button><button id="resetJuzStrip">Reset 30-Juz strip</button></div><div class="libtools"><label for="readingPageColour" style="display:block;width:100%;font-size:12px;font-weight:700">Page colour <select id="readingPageColour" style="width:100%;margin-top:4px"><option value="mint">Mint green (#DBFBF0) — Default</option><option value="sage">Original green (#E7EDE2)</option><option value="green">Light green (#E0F0D9)</option><option value="cream">Cream</option><option value="white">White</option><option value="blue">Light blue</option><option value="sepia">Sepia</option><option value="night">Night mode</option></select></label></div><div class="libtools"><button id="replaceCurrent" class="primary">＋ Replace Juz images</button><button id="importAll">Import complete Quran ZIP</button><input id="allFiles" type="file" accept=".zip" hidden></div><div class="libtools"><button id="downloadQuran" disabled>↓ Download original Quran</button><button id="downloadJuz" disabled>↓ Download original Juz</button><p id="offlineStatus" class="small" role="status">Preparing offline access…</p></div><div class="foot"><b id="librarySyncLabel">Saved on this device</b><p>Sign in from Account in the Juz library to sync your mistakes and revision progress. Replacement scans remain on this device.</p><button id="backup">Download backup</button> <button id="restore">Restore backup</button><input type="file" id="restoreInput" accept=".json,application/json" hidden></div></aside>
+<section class="reader" id="reader"><div class="reader-head"><div><div class="heading"><h1 id="readerTitle" role="button" tabindex="0" title="Open all 30 Juz" aria-label="Open Juz library" aria-controls="library">Juz 1</h1><span class="pill" id="juzMistakes">0 mistakes</span></div></div><div id="remainingJuzStrip" class="remaining-juz-strip" aria-label="Remaining Juz in this Quran round"></div></div>
+<div class="toolbar"><div class="seg" aria-label="Reader mode"><button class="mode active" data-mode="read">Read</button><button class="mode" data-mode="mark">＋ Mark</button><button class="mode" data-mode="erase">Erase</button></div><button id="undo" hidden tabindex="-1">Undo</button><button id="nextMistake">Next mistake</button><label class="view">View <select id="view"><option value="fit">Fit page</option><option value="width">Fit width</option><option value="actual">Original size</option></select></label></div>
 <div class="quick-track" aria-label="One-click revision tracker"><span class="track-label" id="trackLabel">Log revision</span><div id="quickQuarters" class="quick-quarters"></div><button id="finishJuz" class="primary" title="Log all four quarters as a new full Juz revision">✓ Juz</button><button id="undoRevision" aria-label="Undo last revision" title="Undo last revision" class="track-undo" disabled>↶</button><div class="zoom-controls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">＋</button></div><span id="trackStatus" role="status" aria-live="polite"></span></div><div class="hint" id="hint">Choose Mark and tap the mistake. Use Erase to remove a mark.</div><div id="reviewHint" class="warning" hidden>Some marks are from earlier scans. Review their positions before relying on them.</div>
-<div class="page-stage" id="stage"><div id="pageWrap"><img id="pageImg" alt="Quran page" draggable="false"><div id="marks"></div></div><div id="imageError" hidden>Unable to load this page. Check that the quran folder is present, or replace the Juz images.</div></div><div class="page-nav"><div id="readerManzil" class="reader-task-group manzil" aria-label="Today’s Manzil"></div><div class="reader-nav-center"><button id="prev" aria-label="Previous page"><span>←</span><span class="nav-word"> Previous</span></button><label><span class="nav-word">Page </span><input id="pageNum" type="number" min="1" value="1" aria-label="Page number"> / <span id="pageCount">19</span></label><button id="next" aria-label="Next page"><span class="nav-word">Next </span><span>→</span></button><span id="pageMistakes" class="small">0 mistakes</span></div><div id="readerNazira" class="reader-task-group nazira" aria-label="Today’s Nazira"></div></div>
-<div class="reader-foot"><span id="filename"></span><span>← / → pages · F fullscreen · Esc exit</span></div></section>
+<div class="page-stage" id="stage"><div id="pageWrap"><img id="pageImg" alt="Quran page" draggable="false"><div id="marks"></div></div><div id="imageError" hidden>Unable to load this page. Check that the quran folder is present, or replace the Juz images.</div></div><div class="page-nav"><div id="readerManzil" class="reader-task-group manzil" aria-label="Today’s Manzil"></div><div class="reader-nav-center"><button id="next" aria-label="Next page"><span>←</span><span class="nav-word"> Next</span></button><label><span class="nav-word">Page </span><input id="pageNum" type="number" min="1" value="1" aria-label="Page number"> / <span id="pageCount">19</span></label><button id="prev" aria-label="Previous page"><span class="nav-word">Previous </span><span>→</span></button><span id="pageMistakes" class="small">0 mistakes</span></div><div id="readerNazira" class="reader-task-group nazira" aria-label="Today’s Nazira"></div></div>
+<div class="reader-foot"><span id="filename"></span></div></section>
 <section id="progress" class="progress" hidden><div class="eyebrow">YOUR HIFZ JOURNEY</div><div class="heading"><h1>Juz revision map</h1><button id="backReading">← Back to reading</button></div><h2>Monthly Juz activity tracker</h2><p>Monthly target: four complete readings or revisions of each Juz, combining Manzil and Nazira. Tap any Juz to see its breakdown and dates.</p><div class="calendar-scroll"><div id="calendar"></div></div><h2 hidden>Quarter revision tracker</h2><p hidden>30 juz × 4 quarters = 120 entries. Tap any quarter or the Whole Juz button to record immediately. Each tap adds one revision; darker green means more completions.</p><div class="summary" hidden><strong id="completionTotal">0 quarter completions</strong><button id="logQuarter">More logging options</button><button id="undoProgress" disabled>↶ Undo log</button></div><div id="todayStats" class="today-stats" hidden></div><div class="legend" hidden><span data-level="0">0</span><span data-level="1">1–2</span><span data-level="2">3–5</span><span data-level="3">6–9</span><span data-level="4">10+</span></div><div id="revisionGrid" class="revision-grid" hidden></div><h2 hidden>Recent revisions</h2><div id="recentRevisions" class="recent-revisions" hidden></div><h2 id="progressMistakes">Total mistakes: 0</h2></section></main>
 <dialog id="editionDialog"><div class="heading"><h2>Quran edition</h2><button data-close="editionDialog" class="quiet">×</button></div><label>Choose your Quran <select id="editionSelect"><option value="original">Original Quran</option><option value="alahazrat">15-line Qudratullah (Alahazrat)</option><option value="hafizi">15-line Tarteel (previous edition)</option></select></label><p id="alaInfo" role="status" aria-live="polite"></p><p><a href="https://github.com/muhammadnz143-ux/Quran/releases/download/alahazrat-15-line-v1/alahazrat-15-line-quran.zip" target="_blank" rel="noopener">Download all 30 Alahazrat Juz (ZIP)</a> · <a href="https://alahazrat.net/book-category/al-quran-arabic-15-lines/" target="_blank" rel="noopener">Source</a></p><label>Install Alahazrat ZIP for offline reading <input id="alaZip" type="file" accept=".zip,application/zip"></label><hr><p id="hafiziInfo" role="status" aria-live="polite"></p><label>Install previous Tarteel ZIP (optional) <input id="hafiziZip" type="file" accept=".zip,application/zip"></label><p class="small">Import once per device. This does not replace your original Quran. Mistake marks and reading positions are separate for each edition; revision history is shared. A page spanning two Juz is included in both.</p><button data-close="editionDialog" class="primary">Done</button></dialog><dialog id="mistakeDialog"><div class="eyebrow">HIFZ NOTE</div><div class="heading"><h2>Mistake details</h2><button data-close="mistakeDialog" class="quiet">×</button></div><p id="mistakeLocation"></p><label>Note (optional)<textarea id="note" rows="4" placeholder="What do you need to revise?"></textarea></label><div id="reviewActions" hidden><label>Move to page <input type="number" id="movePage" min="1"></label><button id="reviewMark">Confirm position / page</button><p class="small">You can erase and re-mark if the text position has changed.</p></div><p id="markSaveStatus" class="small" role="status" aria-live="polite" hidden></p><div class="actions"><button id="deleteMark" class="danger">Delete mistake</button><button id="saveMark" class="primary">Save mistake</button></div></dialog>
-<dialog id="listDialog"><div class="eyebrow">REVISION LIST</div><div class="heading"><h2>My mistakes</h2><button data-close="listDialog" class="quiet">×</button></div><p>Tap a page to revisit a mistake. Delete a mark when you no longer need it.</p><label>Show mistakes <select id="mistakeFilter"><option value="all">All Juz</option><option value="current">Current Juz</option><option value="review">Needs review</option></select></label><div id="mistakeList" class="dialog-list"></div></dialog>
+<dialog id="listDialog"><div class="eyebrow">REVISION LIST</div><div class="heading"><h2>My mistakes</h2><button data-close="listDialog" class="quiet">×</button></div><p>Tap a page to revisit a mistake. Delete a mark when you no longer need it.</p><label>Show mistakes <select id="mistakeFilter"><option value="all">All Juz</option><option value="current">Current Juz</option><option value="review">Needs review</option></select></label><div class="actions"><button id="deleteJuzMistakes" class="danger" type="button" disabled>Select a Juz to delete its mistakes</button><button id="undoJuzMistakes" type="button" hidden>↶ Undo Juz deletion</button></div><div id="mistakeList" class="dialog-list"></div></dialog>
 <dialog id="quarterDialog"><div class="eyebrow">REVISION TRACKING</div><div class="heading"><h2 id="quarterTitle">Juz 1</h2><button data-close="quarterDialog" class="quiet">×</button></div><label>Juz <select id="quarterJuz"></select></label><label>Quarter of this juz <select id="quarterNumber"><option value="1">First quarter</option><option value="2">Second quarter</option><option value="3">Third quarter</option><option value="4">Fourth quarter</option></select></label><p id="quarterCount"></p><div class="actions"><button id="readQuarter">Read this juz</button><button id="recordQuarter" class="primary">✓ Record quarter finished</button></div><button id="undoQuarter" class="quiet">Undo last completion for this quarter</button><p class="small">Each completion saves its date and time.</p></dialog>
-<dialog id="replaceDialog"><div class="eyebrow">MANAGE QURAN IMAGES</div><div class="heading"><h2>Replace Juz images</h2><button data-close="replaceDialog" class="quiet">×</button></div><label>Juz <select id="replaceJuz"></select></label><p>Choose a ZIP or select multiple JPG, PNG or WebP images. Images are sorted naturally by filename. You can use a different number of pages.</p><input type="file" id="replaceFiles" multiple accept=".zip,.jpg,.jpeg,.png,.webp"><div id="preview" class="dialog-list"></div><p class="warning">Reading and revision records stay intact. Existing mistake marks will be retained and flagged for review.</p><div class="actions"><button id="resetJuz">Restore original scans</button><button id="applyReplace" class="primary" disabled>Replace images</button></div></dialog>
-<dialog id="accountDialog"><div class="eyebrow">CLOUD SYNC</div><div class="heading"><h2>Your account</h2><button data-close="accountDialog" class="quiet" aria-label="Close">×</button></div><p id="cloudIdentity">Guest · not signed in</p><p id="cloudStatus" role="status" aria-live="polite">Connecting to Google sign-in…</p><div class="account-actions"><button id="googleSignIn" class="primary" disabled>Sign in with Google</button><button id="importGuest" hidden>Import existing device records</button><button id="retryCloud" hidden>Retry sync</button><button id="googleSignOut" hidden>Sign out</button></div><p class="small">Your mistakes, notes, revision history and reading position sync to your own account. Imported Quran scans stay on this device. Use matching scans on every device.</p><p class="small">Guest records are kept separately. Import only records that belong to you.</p></dialog><div id="toast" role="status" hidden></div><script src="pages.js"></script><script src="app.js?v=17"></script><script src="offline.js"></script><style>
+<dialog id="replaceDialog"><div class="eyebrow">MANAGE QURAN IMAGES</div><div class="heading"><h2>Replace Juz images</h2><button data-close="replaceDialog" class="quiet" aria-label="Close replace images">×</button></div><label>Juz <select id="replaceJuz"></select></label><p>Choose a ZIP or select multiple JPG, PNG or WebP images. Images are sorted naturally by filename. You can use a different number of pages.</p><input type="file" id="replaceFiles" multiple accept=".zip,.jpg,.jpeg,.png,.webp"><div id="preview" class="dialog-list"></div><p class="warning">Reading and revision records stay intact. Existing mistake marks will be retained and flagged for review.</p><div class="actions"><button id="resetJuz">Restore original scans</button><button id="applyReplace" class="primary" disabled>Replace images</button></div></dialog>
+<dialog id="accountDialog"><div class="eyebrow">CLOUD SYNC</div><div class="heading"><h2>Your account</h2><button data-close="accountDialog" class="quiet" aria-label="Close">×</button></div><p id="cloudIdentity">Guest · not signed in</p><p id="cloudStatus" role="status" aria-live="polite">Connecting to Google sign-in…</p><div class="account-actions"><button id="googleSignIn" class="primary" disabled>Sign in with Google</button><button id="importGuest" hidden>Import existing device records</button><button id="retryCloud" hidden>Retry sync</button><button id="googleSignOut" hidden>Sign out</button></div><p class="small">Your mistakes, notes, revision history and reading position sync to your own account. Imported Quran scans stay on this device. Use matching scans on every device.</p><p class="small">Guest records are kept separately. Import only records that belong to you.</p></dialog><div id="toast" role="status" hidden></div><style>dialog:not([open]){display:none!important}#replaceDialog{max-height:calc(100dvh - 24px)}</style><script src="pages.js"></script><script src="app.js?v=27"></script><script src="offline.js"></script><style>
 .quick-track{justify-content:safe center}.quick-quarters{align-items:center;white-space:nowrap;gap:8px}.completion-prefix{font-weight:700}.quick-quarters .completion-option{display:inline-flex;align-items:center;gap:3px;margin:0;padding:2px 0;min-height:28px;cursor:pointer;white-space:nowrap;font-size:12px}.completion-option input[type=checkbox]{width:16px;height:16px;margin:0;flex:none;accent-color:#214d3c}@media(max-width:480px){.quick-track{justify-content:flex-start}.quick-quarters{gap:5px}.quick-quarters .completion-option{font-size:11px}}
-#recDock{position:fixed;right:12px;bottom:72px;z-index:80;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}#recDock button,#recPanel{pointer-events:auto}#recToggle{border-radius:50%;width:44px;height:44px;padding:0;background:#214d3c;color:white;box-shadow:0 2px 8px #0005}#recToggle.recording{background:#b42318}#recPanel{width:min(330px,calc(100vw - 24px));max-height:45vh;overflow:auto;background:Canvas;color:CanvasText;border:1px solid #888;border-radius:12px;padding:10px;box-shadow:0 4px 20px #0004}#recPanel[hidden],#recMini[hidden]{display:none}#recMini{background:Canvas;color:CanvasText;border:1px solid #888;border-radius:8px;padding:3px;pointer-events:auto}#recPanel audio{width:100%;height:40px}#recList>div{border-top:1px solid #8885;padding:8px 0}#recPanel button{margin:3px}#recStatus{font-size:12px}
+#recDock{position:fixed;right:6px;bottom:72px;z-index:90;width:max-content;max-width:calc(100% - 12px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;direction:ltr}
+#recDock[hidden]{display:none!important}
+#recDock button,#recPanel,#recBar{pointer-events:auto}
+#recBar{display:flex;align-items:center;gap:3px;max-width:100%;background:#17663e;color:white;border-radius:7px;padding:2px 3px;box-shadow:0 2px 8px #0005}
+#recBar:has(#recToggle.recording){background:#b42318}
+#recBar:has(#recToggle.paused){background:#a16207}
+#recToggle,#recDrag{border:0;border-radius:5px;min-height:40px;padding:4px 8px;background:transparent;color:white;font-size:13px;font-weight:700;line-height:1.15;box-shadow:none}
+#recToggle:hover,#recDrag:hover{background:#ffffff25;color:white}
+#recDrag{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;min-width:30px;padding:4px;font-size:19px}
+#recDrag:active{cursor:grabbing}
+#recBar:has(#recMini:not([hidden])) #recToggle{display:none}
+#recDock #recMini{display:flex;align-items:center;flex-wrap:wrap;gap:3px;min-width:0;max-width:100%;background:transparent;color:white;border:0;padding:0}
+#recDock #recMini[hidden]{display:none}
+#recDock #recMini button,#recDock #recMini select{min-height:36px;padding:3px 6px;font-size:12px;border-radius:5px;margin:0}
+#recDock #recMiniTime{font-weight:700}
+#recDock #recPanel{position:absolute;width:var(--rec-panel-width,min(330px,calc(100vw - 12px)));max-width:none;max-height:var(--rec-panel-height,45dvh);left:var(--rec-panel-left,0px);bottom:calc(100% + 4px);top:auto}
+#recDock[data-panel-below] #recPanel{top:calc(100% + 4px);bottom:auto}#recPanel{width:min(330px,calc(100vw - 24px));max-height:45vh;overflow:auto;background:Canvas;color:CanvasText;border:1px solid #888;border-radius:12px;padding:10px;box-shadow:0 4px 20px #0004}#recPanel[hidden],#recMini[hidden]{display:none}#recMini{background:Canvas;color:CanvasText;border:1px solid #888;border-radius:8px;padding:3px;pointer-events:auto}#recPanel audio{width:100%;height:40px}#recMini [hidden],#recPanel [hidden]{display:none!important}#recMini select,#recPanel select{pointer-events:auto}#recMini{max-width:calc(100vw - 24px)}#recMiniRecording,#recMiniPlayback{display:flex;flex-wrap:wrap;align-items:center;gap:4px}#recMiniTime{font-size:12px;white-space:nowrap}#recList>div{border-top:1px solid #8885;padding:8px 0}#recPanel button{margin:3px}#recStatus{font-size:12px}
 </style><script>
-(()=>{const dock=document.createElement('div');dock.id='recDock';dock.innerHTML='<section id="recPanel" hidden aria-label="Recitation recorder"><div><strong>Recitation recordings</strong> <button id="recHide" aria-label="Minimise recorder">−</button></div><button id="recStart">● Start</button><button id="recStop" disabled>■ Stop &amp; save</button><p id="recStatus" role="status">Recordings stay on this device.</p><audio id="recAudio" controls hidden></audio><div><button id="recMark" hidden>Mark mistake on Quran</button></div><label>Show <select id="recFilter"><option value="current">Current Juz</option><option value="all">All Juz</option></select></label><button id="recDeleteAll">Delete all recordings</button><div id="recList"></div></section><div id="recMini" hidden><button id="recPause">Pause / resume</button><button id="recPlaybackStop">Stop</button><button id="recRestore">Restore</button></div><button id="recToggle" aria-label="Recitation recorder" title="Recitation recorder">🎙</button>';document.getElementById('reader').append(dock);
-const g=id=>document.getElementById(id),panel=g('recPanel'),audio=g('recAudio'),status=g('recStatus'),start=g('recStart'),stop=g('recStop'),toggle=g('recToggle');let recorder,stream,chunks=[],meta,url,playing,opening=false,timer;
+(()=>{const dock=document.createElement('div');dock.id='recDock';dock.innerHTML='<section id="recPanel" hidden aria-label="Recitation recorder"><div><strong>Recitation recordings</strong> <button id="recHide" aria-label="Minimise recorder">−</button></div><button id="recStart">● Start</button><button id="recRecordPause" disabled>Ⅱ Pause</button><button id="recStop" disabled>■ Stop &amp; save</button><p id="recStatus" role="status">Recordings stay on this device.</p><audio id="recAudio" controls hidden></audio><label id="recSpeedRow" hidden>Playback speed <select id="recSpeed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><div><button id="recMark" hidden>Mark mistake on Quran</button></div><label>Show <select id="recFilter"><option value="current">Current Juz</option><option value="all">All Juz</option></select></label><button id="recDeleteAll">Delete all recordings</button><div id="recList"></div></section><div id="recBar"><button id="recDrag" type="button" aria-label="Move recorder; use arrow keys or Home to reset" title="Drag to move recorder; Home resets position">⠿</button><div id="recMini" hidden><div id="recMiniRecording" hidden><span id="recMiniTime" role="status">0:00</span><button id="recMiniRecordPause">Ⅱ Pause</button><button id="recMiniRecordStop">■ Save</button></div><div id="recMiniPlayback" hidden><button id="recPause">Pause / resume</button><button id="recPlaybackStop">Stop</button><select id="recMiniSpeed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div><button id="recRestore">Restore</button></div><button id="recToggle" aria-label="Open recitation recorder" title="Open recitation recorder">🎙 Record</button><button id="recShowTools" type="button" title="Restore reading controls without leaving fullscreen">Show tools</button></div>';dock.hidden=true;document.body.append(dock);
+ // Float above the entire app viewport, including the top controls and bottom navigation.
+ const recReader=document.getElementById('reader'),recStage=document.getElementById('stage'),dragHandle=document.getElementById('recDrag'),recMain=document.querySelector('main'),recLibrary=document.getElementById('library');
+ const recPositionKey='hifz-recorder-dock-position-v2',clamp01=n=>Math.min(1,Math.max(0,n));
+ let recPosition=null,drag=null;
+ try{const saved=JSON.parse(localStorage.getItem(recPositionKey));if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y))recPosition={x:clamp01(saved.x),y:clamp01(saved.y)}}catch(e){}
+ function saveRecPosition(){try{if(recPosition)localStorage.setItem(recPositionKey,JSON.stringify(recPosition));else localStorage.removeItem(recPositionKey)}catch(e){}}
+ function recBounds(){
+   const v=window.visualViewport,gap=5,x=v?.offsetLeft||0,y=v?.offsetTop||0;
+   return {left:x+gap,top:y+gap,right:x+(v?.width||document.documentElement.clientWidth)-gap,bottom:y+(v?.height||document.documentElement.clientHeight)-gap};
+ }
+ function layoutRecDock(){
+   const clean=recReader.classList.contains('pseudo-full')&&recReader.classList.contains('focus-reading');const hidden=recReader.hidden||recMain.inert||(!clean&&!recLibrary.hidden&&innerWidth<=800);
+   dock.hidden=hidden;if(hidden)return;
+   const b=recBounds(),width=b.right-b.left,height=b.bottom-b.top;
+   if(width<=0||height<=0)return;
+   dock.style.maxWidth=width+'px';
+   const w=dock.offsetWidth,h=dock.offsetHeight,dx=Math.max(0,width-w),dy=Math.max(0,height-h),stage=recStage.getBoundingClientRect();
+   const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
+   // Until dragged, stay just above the bottom task row.
+   const x=recPosition?b.left+recPosition.x*dx:clamp(stage.right-5-w,b.left,b.left+dx);
+   const y=recPosition?b.top+recPosition.y*dy:clamp(stage.bottom-5-h,b.top,b.top+dy);
+   dock.style.right='auto';dock.style.bottom='auto';dock.style.left=x+'px';dock.style.top=y+'px';
+   // Opening the panel must never move the drag handle.
+   const above=Math.max(0,y-b.top-4),below=Math.max(0,b.bottom-y-h-4),openBelow=below>above;
+   const panelWidth=Math.min(330,width);
+   dock.toggleAttribute('data-panel-below',openBelow);
+   dock.style.setProperty('--rec-panel-width',panelWidth+'px');
+   dock.style.setProperty('--rec-panel-left',(clamp(x+w-panelWidth,b.left,b.right-panelWidth)-x)+'px');
+   dock.style.setProperty('--rec-panel-height',Math.max(0,Math.min(height*.45,openBelow?below:above))+'px');
+ }
+ function moveRecDock(x,y){
+   const b=recBounds(),dx=b.right-b.left-dock.offsetWidth,dy=b.bottom-b.top-dock.offsetHeight;
+   recPosition={x:dx>0?clamp01((x-b.left)/dx):0,y:dy>0?clamp01((y-b.top)/dy):0};
+   layoutRecDock();
+ }
+ function resetRecDock(){recPosition=null;layoutRecDock();saveRecPosition()}
+ dragHandle.addEventListener('pointerdown',e=>{
+   if(!e.isPrimary||e.button!==0)return;
+   const r=dock.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top,startX:e.clientX,startY:e.clientY,moved:false};
+   dragHandle.setPointerCapture(e.pointerId);e.preventDefault();
+ });
+ dragHandle.addEventListener('pointermove',e=>{
+   if(drag?.id!==e.pointerId)return;
+   if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<3)return;
+   drag.moved=true;moveRecDock(e.clientX-drag.x,e.clientY-drag.y);
+ });
+ let lastTap=0;
+ function finishRecDrag(e){
+   if(drag?.id!==e.pointerId)return;
+   const moved=drag.moved;drag=null;
+   if(moved){lastTap=0;saveRecPosition()}
+   else if(e.type==='pointerup'){const now=performance.now();if(lastTap&&now-lastTap<350){lastTap=0;resetRecDock()}else lastTap=now}
+ }
+ dragHandle.addEventListener('pointerup',finishRecDrag);dragHandle.addEventListener('pointercancel',finishRecDrag);dragHandle.addEventListener('lostpointercapture',finishRecDrag);
+ dragHandle.addEventListener('keydown',e=>{
+   const steps={ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,-16],ArrowDown:[0,16]};
+   if(e.key==='Home'){e.preventDefault();e.stopPropagation();resetRecDock()}
+   else if(steps[e.key]){e.preventDefault();e.stopPropagation();const r=dock.getBoundingClientRect(),[x,y]=steps[e.key];moveRecDock(r.left+x,r.top+y);saveRecPosition()}
+ });
+ if(window.ResizeObserver){const recObserver=new ResizeObserver(layoutRecDock);recObserver.observe(recStage);recObserver.observe(dock);recObserver.observe(recReader)}
+ const visibilityObserver=new MutationObserver(layoutRecDock);
+ visibilityObserver.observe(recReader,{attributes:true,attributeFilter:['hidden','class']});
+ visibilityObserver.observe(recLibrary,{attributes:true,attributeFilter:['hidden']});
+ visibilityObserver.observe(recMain,{attributes:true,attributeFilter:['inert']});
+ window.addEventListener('resize',layoutRecDock);document.addEventListener('fullscreenchange',layoutRecDock);
+ window.visualViewport?.addEventListener('resize',layoutRecDock);window.visualViewport?.addEventListener('scroll',layoutRecDock);
+ requestAnimationFrame(layoutRecDock);
+ document.getElementById('recShowTools').onclick=()=>{if(recReader.classList.contains('focus-reading')){document.getElementById('focusRead').click();document.getElementById('focusRead').focus({preventScroll:true});}requestAnimationFrame(layoutRecDock);};
+const g=id=>document.getElementById(id),panel=g('recPanel'),audio=g('recAudio'),status=g('recStatus'),start=g('recStart'),stop=g('recStop'),toggle=g('recToggle');let recorder,stream,chunks=[],meta,url,playing,opening=false,timer;let activeMs=0,segmentStart=null,playSpeed=1;const recPause=g("recRecordPause"),miniPause=g("recMiniRecordPause"),miniStop=g("recMiniRecordStop");
 const dbp=new Promise((resolve,reject)=>{const q=indexedDB.open('hifz-recitation-audio',1);q.onupgradeneeded=()=>q.result.createObjectStore('recordings',{keyPath:'id'});q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});dbp.catch(()=>{});
 async function op(method,value){const db=await dbp;return new Promise((resolve,reject)=>{const t=db.transaction('recordings',method==='getAll'?'readonly':'readwrite'),s=t.objectStore('recordings'),q=method==='getAll'?s.getAll():method==='clear'?s.clear():s[method](value);t.oncomplete=()=>resolve(q.result);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error||Error('Storage failed'))})}
-function clearAudio(){audio.pause();audio.removeAttribute('src');audio.load();audio.hidden=true;g('recMark').hidden=true;if(url)URL.revokeObjectURL(url);url=null;playing=null;g('recMini').hidden=true}
-async function list(){try{const rows=(await op('getAll')).filter(x=>(x.edition||'original')===edition&&(g('recFilter').value==='all'||x.j===juz)).sort((a,b)=>b.time-a.time);const root=g('recList');root.replaceChildren();if(!rows.length)root.textContent='No recordings yet.';for(const x of rows){const row=document.createElement('div'),label=document.createElement('div');label.textContent='Juz '+x.j+' · page '+x.p+' · '+new Date(x.time).toLocaleString()+' · '+Math.floor(x.duration/60)+':'+String(x.duration%60).padStart(2,'0');row.append(label);const b=(title,fn)=>{const n=document.createElement('button');n.textContent=title;n.onclick=fn;row.append(n)};b('Play / review',()=>{clearAudio();goto(x.j,x.p,false);playing=x.id;url=URL.createObjectURL(x.blob);audio.src=url;audio.hidden=false;g('recMark').hidden=false;audio.play().catch(()=>{});});b('Delete',async()=>{if(!confirm('Delete this recording? Quran mistake marks will remain.'))return;try{await op('delete',x.id);if(playing===x.id)clearAudio();await list()}catch(e){status.textContent='Could not delete recording.'}});root.append(row)}}catch(e){status.textContent='Recording storage unavailable.'}}
-function minimise(){panel.hidden=true;g('recMini').hidden=!playing}function restore(){panel.hidden=false;g('recMini').hidden=true;list()}toggle.onclick=()=>panel.hidden?restore():minimise();g('recHide').onclick=minimise;g('recRestore').onclick=restore;g('recPause').onclick=()=>audio.paused?audio.play().catch(()=>{}):audio.pause();g('recPlaybackStop').onclick=clearAudio;g('recFilter').onchange=list;g('recMark').onclick=()=>{document.querySelector('.mode[data-mode="mark"]').click();minimise()};g('recDeleteAll').onclick=async()=>{if(recorder||opening||start.disabled){status.textContent='Finish saving the current recording first.';return}if(!confirm('Permanently delete all saved recordings from both Quran editions on this device? Mistakes and revision progress will remain.'))return;try{await op('clear');clearAudio();await list();status.textContent='All recordings deleted.'}catch(e){status.textContent='Could not delete recordings.'}};
-start.onclick=async()=>{if(opening||recorder)return;opening=true;start.disabled=true;try{if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Recording is not supported in this browser.');await dbp;stream=await navigator.mediaDevices.getUserMedia({audio:true});clearAudio();chunks=[];meta={id:crypto.randomUUID(),j:juz,p:page,edition,time:Date.now()};recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=async()=>{clearInterval(timer);const blob=new Blob(chunks,{type:recorder.mimeType||chunks[0]?.type||'audio/webm'});stream.getTracks().forEach(t=>t.stop());recorder=null;stream=null;toggle.classList.remove('recording');toggle.textContent='🎙';stop.disabled=true;try{if(!blob.size)throw Error('Empty recording');await op('put',{...meta,blob,duration:Math.round((Date.now()-meta.time)/1000)});status.textContent='Recording saved on this device.';await list()}catch(e){status.textContent='Could not save recording: '+e.message}finally{start.disabled=false}};recorder.start(1000);stop.disabled=false;toggle.classList.add('recording');toggle.textContent='■';status.textContent='Recording…';timer=setInterval(()=>{status.textContent='Recording · '+Math.floor((Date.now()-meta.time)/1000)+' s'},1000);panel.hidden=true}catch(e){stream?.getTracks().forEach(t=>t.stop());stream=null;recorder=null;start.disabled=false;status.textContent=e.message||'Microphone unavailable.'}finally{opening=false}};
-stop.onclick=()=>{if(recorder?.state==='recording'){stop.disabled=true;recorder.stop();status.textContent='Saving…'}};window.addEventListener('beforeunload',e=>{if(recorder){e.preventDefault();e.returnValue=''}});})();
-</script></body></html>
+function syncMini(){g('recMiniRecording').hidden=!recorder;g('recMiniPlayback').hidden=!playing;g('recMini').hidden=!panel.hidden||(!recorder&&!playing);toggle.setAttribute('aria-expanded',String(!panel.hidden));layoutRecDock()}function setSpeed(value){playSpeed=Number(value);g('recSpeed').value=g('recMiniSpeed').value=String(playSpeed);audio.defaultPlaybackRate=playSpeed;audio.playbackRate=playSpeed}g('recSpeed').onchange=e=>setSpeed(e.target.value);g('recMiniSpeed').onchange=e=>setSpeed(e.target.value);audio.addEventListener('loadedmetadata',()=>setSpeed(playSpeed));function clearAudio(){audio.pause();audio.removeAttribute('src');audio.load();audio.hidden=true;g('recSpeedRow').hidden=true;g('recMark').hidden=true;if(url)URL.revokeObjectURL(url);url=null;playing=null;syncMini()}
+async function list(){try{const rows=(await op('getAll')).filter(x=>(x.edition||'original')===edition&&(g('recFilter').value==='all'||x.j===juz)).sort((a,b)=>b.time-a.time);const root=g('recList');root.replaceChildren();if(!rows.length)root.textContent='No recordings yet.';for(const x of rows){const row=document.createElement('div'),label=document.createElement('div');label.textContent='Juz '+x.j+' · page '+x.p+' · '+new Date(x.time).toLocaleString()+' · '+Math.floor(x.duration/60)+':'+String(x.duration%60).padStart(2,'0');row.append(label);const b=(title,fn)=>{const n=document.createElement('button');n.textContent=title;n.onclick=fn;row.append(n)};b('Play / review',()=>{if(recorder||opening||start.disabled){status.textContent='Finish saving the current recording first.';return}clearAudio();goto(x.j,x.p,false);playing=x.id;url=URL.createObjectURL(x.blob);audio.src=url;audio.hidden=false;g('recSpeedRow').hidden=false;g('recMark').hidden=false;setSpeed(playSpeed);syncMini();audio.play().catch(e=>{status.textContent='Playback could not start: '+e.message});});b('Delete',async()=>{if(!confirm('Delete this recording? Quran mistake marks will remain.'))return;try{await op('delete',x.id);if(playing===x.id)clearAudio();await list()}catch(e){status.textContent='Could not delete recording.'}});root.append(row)}}catch(e){status.textContent='Recording storage unavailable.'}}
+function minimise(){panel.hidden=true;syncMini()}function restore(){panel.hidden=false;syncMini();list()}toggle.onclick=()=>panel.hidden?restore():minimise();g('recHide').onclick=minimise;g('recRestore').onclick=restore;g('recPause').onclick=()=>audio.paused?audio.play().catch(()=>{}):audio.pause();g('recPlaybackStop').onclick=clearAudio;g('recFilter').onchange=list;g('recMark').onclick=()=>{document.querySelector('.mode[data-mode="mark"]').click();minimise()};g('recDeleteAll').onclick=async()=>{if(recorder||opening||start.disabled){status.textContent='Finish saving the current recording first.';return}if(!confirm('Permanently delete all saved recordings from both Quran editions on this device? Mistakes and revision progress will remain.'))return;try{await op('clear');clearAudio();await list();status.textContent='All recordings deleted.'}catch(e){status.textContent='Could not delete recordings.'}};
+function elapsed(){return activeMs+(segmentStart===null?0:performance.now()-segmentStart)}
+function closeSegment(){if(segmentStart!==null){activeMs+=performance.now()-segmentStart;segmentStart=null}}
+function showRecording(){if(!recorder||recorder.state==='inactive')return;const paused=recorder.state==='paused',seconds=Math.floor(elapsed()/1000),time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');status.textContent=(paused?'Paused':'Recording')+' · '+time;g('recMiniTime').textContent=(paused?'Paused ':'● ')+time;recPause.textContent=miniPause.textContent=paused?'▶ Resume':'Ⅱ Pause';toggle.classList.toggle('paused',paused);toggle.textContent=paused?'Ⅱ Paused':'● Recording'}
+function toggleRecordingPause(){if(!recorder||stop.disabled)return;try{if(recorder.state==='recording'){recorder.pause();closeSegment()}else if(recorder.state==='paused'){recorder.resume();segmentStart=performance.now()}showRecording()}catch(e){status.textContent='Could not pause or resume: '+e.message}}
+recPause.onclick=miniPause.onclick=toggleRecordingPause;
+function enableRecordingControls(enabled){stop.disabled=recPause.disabled=miniPause.disabled=miniStop.disabled=!enabled}
+function resetRecordingControls(){enableRecordingControls(false);toggle.classList.remove('recording','paused');toggle.textContent='🎙 Record';recPause.textContent=miniPause.textContent='Ⅱ Pause';syncMini()}
+let recordingIssue='';
+async function openRecMic(){try{return await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},sampleRate:{ideal:48000},echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){if(!['OverconstrainedError','ConstraintNotSatisfiedError','NotSupportedError','TypeError'].includes(e.name))throw e;return navigator.mediaDevices.getUserMedia({audio:true})}}
+function makeRec(input){const options={audioBitsPerSecond:128000};const mime=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported?.(t));if(mime)options.mimeType=mime;try{return new MediaRecorder(input,options)}catch(e){return new MediaRecorder(input)}}
+function interruptRecording(message){if(!recorder||recorder.state==='inactive')return;recordingIssue=message;try{recorder.stop();closeSegment();enableRecordingControls(false);status.textContent='Saving interrupted recording…';g('recMiniTime').textContent='Saving…'}catch(e){status.textContent=message;restore()}}
+start.onclick=async()=>{if(opening||recorder||start.disabled)return;opening=true;start.disabled=true;try{if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Recording is not supported in this browser.');await dbp;stream=await openRecMic();clearAudio();chunks=[];activeMs=0;segmentStart=null;recordingIssue='';meta={id:crypto.randomUUID(),j:juz,p:page,edition,time:Date.now()};recorder=makeRec(stream);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=e=>{recordingIssue='Recording interrupted: '+(e.error?.message||'microphone or browser error');interruptRecording(recordingIssue)};stream.getAudioTracks().forEach(t=>t.addEventListener('ended',()=>interruptRecording('Microphone disconnected.')));recorder.onstop=async()=>{closeSegment();clearInterval(timer);const duration=Math.round(activeMs/1000),blob=new Blob(chunks,{type:recorder.mimeType||chunks[0]?.type||'audio/webm'}),issue=recordingIssue;recorder=null;stream.getTracks().forEach(t=>t.stop());stream=null;resetRecordingControls();try{if(!blob.size)throw Error('Empty recording — check microphone access and try again.');await op('put',{...meta,blob,duration});await list();status.textContent=issue?issue+' Available audio saved.':'Recording saved on this device.';if(issue)restore()}catch(e){status.textContent='Could not save recording: '+e.message;restore()}finally{start.disabled=false}};recorder.start(1000);segmentStart=performance.now();enableRecordingControls(true);toggle.classList.add('recording');showRecording();timer=setInterval(showRecording,250);minimise()}catch(e){clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());stream=null;recorder=null;segmentStart=null;start.disabled=false;resetRecordingControls();status.textContent=e.message||'Microphone unavailable.'}finally{opening=false}};
+stop.onclick=miniStop.onclick=()=>{if(recorder&&['recording','paused'].includes(recorder.state)){try{recorder.stop();closeSegment();enableRecordingControls(false);status.textContent='Saving…';g('recMiniTime').textContent='Saving…'}catch(e){status.textContent='Could not stop recording: '+e.message}}};window.addEventListener('beforeunload',e=>{if(recorder){e.preventDefault();e.returnValue=''}});})();
+</script><script>
+(()=>{
+  // Keep existing undo logic accessible by keyboard, not as a reading toolbar button.
+  prevMistake.textContent='Last mistake';
+  prevMistake.title='Previous mistake in the selected list';
+  noteButton.hidden=true;
+  listButton.hidden=true; // The top Mistakes button opens this same list.
+  revisionStatus.classList.add('compact-revision-status');
+  document.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&!e.target?.closest?.('input,textarea,select,[contenteditable="true"]')&&!document.querySelector('dialog[open]')&&!$('reader').hidden){
+      e.preventDefault();$('undo').click();
+    }
+  });
+  // Navigation is separate from the remaining-Juz completion strip.
+  const library=$('library'), libraryButton=$('libraryBtn'), title=$('readerTitle');
+  function openJuzLibrary(){
+    if(document.querySelector('main').inert)return;
+    if(!library.hidden){library.hidden=true;requestAnimationFrame(sizePage);return;}
+    showReader();
+    renderLibrary();
+    library.hidden=false;
+    library.scrollTop=0;
+    requestAnimationFrame(sizePage);
+  }
+  libraryButton.onclick=openJuzLibrary;
+  title.onclick=openJuzLibrary;
+  title.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openJuzLibrary();}});
+  function libraryState(){const open=!library.hidden;libraryButton.setAttribute('aria-expanded',String(open));title.setAttribute('aria-expanded',String(open));}
+  new MutationObserver(libraryState).observe(library,{attributes:true,attributeFilter:['hidden']});libraryState();
+  const oldFocus=$('focusRead').onclick;
+  $('focusRead').onclick=()=>{if($('reader').hidden)showReader();oldFocus();if($('reader').classList.contains('focus-reading')&&$('reader').classList.contains('pseudo-full'))library.hidden=true;};
+  const oldFull=$('full').onclick;
+  $('full').onclick=()=>{if($('reader').hidden)showReader();$('library').hidden=true;oldFull();};
+  // The fullscreen control returns when Show tools is tapped on the floating recorder.
+  const oldFullLabel=fullscreenLabel;
+  fullscreenLabel=function(){oldFullLabel();const on=!!document.fullscreenElement||$('reader').classList.contains('pseudo-full');$('full').textContent=on?'⛶ Exit full':'⛶ Full screen';$('full').setAttribute('aria-label',on?'Exit full screen':'Full screen');};
+  const root=$('remainingJuzStrip'), cache=new Map();
+  let lastSignature='';
+  function stripKey(){
+    let uid='guest';try{if(cloudSession)uid=JSON.parse(localStorage.getItem('my-hifz-last-account-v1')||'null')?.uid||'signed-in';}catch{}
+    return 'hifz-remaining-juz-v1:'+uid;
+  }
+  function state(){
+    const key=stripKey();if(cache.has(key))return cache.get(key);
+    let x;try{x=JSON.parse(localStorage.getItem(key)||'null')}catch{}
+    if(!x||!Number.isFinite(x.start)){x={start:Date.now(),undo:[]};try{localStorage.setItem(key,JSON.stringify(x))}catch{}}
+    // Old manual dismissals were never progress records. Restore those numbers, without inventing completions.
+    x.undo=Array.isArray(x.undo)?x.undo:[];delete x.manual;
+    cache.set(key,x);return x;
+  }
+  function write(x){const key=stripKey();cache.set(key,x);try{localStorage.setItem(key,JSON.stringify(x))}catch{toast('Juz strip could not be saved on this device.');}}
+  function completedSince(start){
+    // Match the existing full-Juz counting rule: four quarters of the SAME activity.
+    const groups=new Map(),done=new Set();
+    for(const r of data.revisions||[]){
+      const j=Number(r.j),q=Number(r.q),a=activityOf(r),t=Date.parse(r.time);
+      if(j<1||j>30||q<1||q>4||!Number.isFinite(t)||!['manzil','nazirah'].includes(a))continue;
+      const k=a+'|'+j;
+      if(!groups.has(k))groups.set(k,{j,quarters:[[],[],[],[]]});
+      groups.get(k).quarters[q-1].push(t);
+    }
+    for(const {j,quarters} of groups.values()){
+      for(const q of quarters)q.sort((a,b)=>a-b);
+      const n=Math.min(...quarters.map(q=>q.length));
+      if(n&&Math.max(...quarters.map(q=>q[n-1]))>=start)done.add(j);
+    }
+    return done;
+  }
+  const colors=range(30).map(j=>'hsl('+((j-1)*137.508%360).toFixed(1)+' '+(j%2?68:55)+'% '+(j%3===0?80:87)+'%)');
+  function resetStrip(){
+    if(!confirm('Start a new 30-Juz round? Your saved Nazira and Manzil history will stay unchanged.'))return;
+    write({start:Date.now(),undo:[]});lastSignature='';renderStrip();
+  }
+  function stripActivity(j,slots,selected){
+    const pending=slots.filter(x=>x.j===j&&!x.done);
+    return pending.find(x=>x.a===selected)||pending[0]||null;
+  }
+  function completeStripJuz(j){
+    const x=state(),key=stripKey();
+    if(completedSince(x.start).has(j))return;
+    const k=dayKey(),slot=stripActivity(j,dayTaskStatuses(k),activityMode);
+    const a=slot?.a||activityMode,before=new Set(data.revisions.map(r=>r.id));
+    if(slot){
+      // Use the exact same completion path as the lower daily-task button.
+      markDailyTask(slot.i,k);
+    }else{
+      const ordinal=dailyFullLogs(k).filter(r=>r.j===j&&r.a===a).length+1;
+      const records=taskQuarterRecords(data.revisions,k,a,j,ordinal,new Date().toISOString());
+      if(!records.length)return;
+      const previous=data.revisions,previousDay=data.days[k],previousLast=lastRevision;
+      data.revisions=[...previous,...records];data.days[k]=true;
+      lastRevision={ids:records.map(r=>r.id),label:taskLabel(a)+' · Juz '+j};
+      if(!save()){data.revisions=previous;if(previousDay===undefined)delete data.days[k];else data.days[k]=previousDay;lastRevision=previousLast;renderQuickTrack();renderProgress();return;}
+      renderQuickTrack();renderProgress();if($('quarterDialog').open)updateQuarter();
+      toast(taskLabel(a)+' · Juz '+j+' completed');
+    }
+    const ids=data.revisions.filter(r=>!before.has(r.id)&&Number(r.j)===j&&activityOf(r)===a).map(r=>r.id);
+    if(!ids.length||stripKey()!==key)return;
+    write({...x,undo:[...x.undo,{ids,j,a}]});lastSignature='';renderStrip();
+  }
+  function validUndo(x){
+    const ids=new Set(data.revisions.map(r=>r.id));
+    return x.undo.filter(u=>Array.isArray(u.ids)&&u.ids.length&&u.ids.some(id=>ids.has(id)));
+  }
+  function undoStripJuz(){
+    const x=state(),stack=validUndo(x),u=stack.pop();
+    if(!u)return;
+    const ids=new Set(u.ids),previous=data.revisions,previousLast=lastRevision;
+    data.revisions=previous.filter(r=>!ids.has(r.id));
+    if(lastRevision?.ids.some(id=>ids.has(id)))lastRevision=null;
+    if(!save()){data.revisions=previous;lastRevision=previousLast;return;}
+    write({...x,undo:stack});lastSignature='';
+    renderQuickTrack();renderProgress();if($('quarterDialog').open)updateQuarter();
+    toast(taskLabel(u.a)+' · Juz '+u.j+' completion undone');
+  }
+  function renderStrip(){
+    if(document.querySelector('main').inert)return;
+    const x=state(),auto=completedSince(x.start),remaining=range(30).filter(j=>!auto.has(j)),stack=validUndo(x),slots=dayTaskStatuses(dayKey());
+    const signature=stripKey()+'|'+x.start+'|'+remaining.join(',')+'|'+(stack.at(-1)?.ids.join(',')||'')+'|'+activityMode+'|'+slots.map(t=>[t.j,t.a,t.done].join(':')).join(',');
+    if(signature===lastSignature)return;lastSignature=signature;
+    const scroll=root.scrollLeft;root.replaceChildren();
+    const countLabel=el('span','strip-count',remaining.length+'/30');
+    countLabel.title='Juz remaining in this round';root.append(countLabel);
+    const undo=button('↶',undoStripJuz,'strip-reset strip-undo');undo.disabled=!stack.length;undo.title=stack.length?'Undo '+taskLabel(stack.at(-1).a)+' Juz '+stack.at(-1).j:'Undo last Juz-strip completion';undo.setAttribute('aria-label',undo.title);root.append(undo);
+    for(const j of remaining){
+      const b=button(String(j),()=>completeStripJuz(j),'strip-juz');
+      b.style.background=colors[(j-1)%colors.length];b.style.color='#243b32';
+      b.title='Complete '+taskLabel(stripActivity(j,slots,activityMode)?.a||activityMode)+' Juz '+j;b.setAttribute('aria-label',b.title);root.append(b);
+    }
+    if(!remaining.length)root.append(el('span','strip-count','Quran round complete'));
+    const reset=button('↻',resetStrip,'strip-reset');reset.title='Reset the 30-Juz strip';reset.setAttribute('aria-label',reset.title);root.append(reset);
+    root.scrollLeft=scroll;
+  }
+  $('resetJuzStrip').onclick=resetStrip;
+  const oldRender=renderReaderTasks;
+  renderReaderTasks=function(){oldRender();renderStrip();};
+  // Cloud sign-in can change the active account after a render; refresh after unlock/status changes.
+  new MutationObserver(renderStrip).observe(document.querySelector('main'),{attributes:true,attributeFilter:['inert']});
+  new MutationObserver(renderStrip).observe($('accountBtn'),{childList:true,attributes:true,attributeFilter:['data-cloud']});
+  window.addEventListener('storage',e=>{if(e.key===stripKey()){cache.delete(e.key);lastSignature='';renderStrip();}});
+  renderStrip();
+})();
+</script><script src="smart-revision.js?v=1"></script><style>@media(max-width:480px){#smartRevisionBtn{font-size:10px}.top nav{justify-content:flex-start}.top #libraryBtn{padding:4px 5px}}</style><style>
+#stage{background-color:var(--reading-page-colour,#DBFBF0)}
+#stage[data-reading-night="true"] #pageImg{filter:grayscale(1) invert(1)}
+</style>
+<script>
+(function(){
+ 'use strict';
+ const select=document.getElementById('readingPageColour'),stage=document.getElementById('stage');
+ if(!select||!stage)return;
+ const colours={mint:'#DBFBF0',sage:'#E7EDE2',green:'#E0F0D9',cream:'#FFF2D6',white:'#FFFFFF',blue:'#E1EDF8',sepia:'#E7D5B5',night:'#202521'};
+ const key='my-hifz-reading-page-colour-v2';
+ function apply(value){
+  if(!Object.prototype.hasOwnProperty.call(colours,value))value='mint';
+  select.value=value;
+  stage.style.setProperty('--reading-page-colour',colours[value]);
+  stage.dataset.readingNight=String(value==='night');
+ }
+ let saved='mint';
+ try{saved=localStorage.getItem(key)||saved;}catch(e){}
+ apply(saved);
+ select.addEventListener('change',function(){
+  apply(select.value);
+  try{localStorage.setItem(key,select.value);}catch(e){}
+ });
+})();
+</script>
+</body></html>

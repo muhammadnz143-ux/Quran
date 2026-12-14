@@ -24,19 +24,96 @@ async function installHafizi(file){if(!file||editionBusy)return;editionBusy=true
 const freshData=()=>({juz:1,page:1,positions:{},marks:[],revisions:[],days:{},versions:{},view:'fit'});
 function readGuest(){try{return {...freshData(),...JSON.parse(localStorage.getItem(STORAGE)||'null')}}catch{return freshData()}}
 const save=()=>{data.juz=juz;data.page=edition==='original'?page:(data.positions[juz]||1);try{if(cloudSession)cloudSession.save(data);else localStorage.setItem(STORAGE,JSON.stringify(data));return true}catch(e){toast('Unable to save progress on this device. Download a backup.');return false}};function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4200)}
-function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open('my-hifz-scans-v2',1);r.onupgradeneeded=()=>r.result.createObjectStore('juz');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}function dbOp(action,key,value){return new Promise((resolve,reject)=>{if(!db)return reject(new Error('Image storage unavailable'));const t=db.transaction('juz',action==='get'?'readonly':'readwrite'),s=t.objectStore('juz'),r=action==='get'?s.get(key):action==='put'?s.put(value,key):s.delete(key);t.oncomplete=()=>resolve(r.result);t.onerror=()=>reject(t.error||r.error);t.onabort=()=>reject(t.error||new Error('Storage transaction aborted'))})}
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open('my-hifz-scans-v2',1);r.onupgradeneeded=()=>r.result.createObjectStore('juz');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(new Error('Image storage is blocked by another tab'))})}function dbOp(action,key,value){return new Promise((resolve,reject)=>{if(!db)return reject(new Error('Image storage unavailable'));const t=db.transaction('juz',action==='get'?'readonly':'readwrite'),s=t.objectStore('juz'),r=action==='get'?s.get(key):action==='put'?s.put(value,key):s.delete(key);t.oncomplete=()=>resolve(r.result);t.onerror=()=>reject(t.error||r.error);t.onabort=()=>reject(t.error||new Error('Storage transaction aborted'))})}
 function count(j=juz){if(edition==='alahazrat')return alaNames(j).length;if(edition==='hafizi'){const [a,b]=hafiziRange(j);return b-a+1;}return replacements[j]?.files?.length||ORIGINAL[j]?.length||0}function version(j){return edition==='alahazrat'?ALA_VERSION:edition==='hafizi'?hafizi.version:replacements[j]?.version||'original'}function stale(m){return m.version!==version(m.j)}function currentMarks(){return data.marks.filter(m=>markInEdition(m)&&m.j===juz&&m.p===page)}function dateActivity(){data.days[dayKey()]=true;save()}
 function el(tag,cls,txt){const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x}function button(txt,fn,cls){const b=el('button',cls,txt);b.onclick=fn;return b}function modal(id){const d=$(id);if(!d.open)d.showModal()}function close(id){if($(id).open)$(id).close()}
 function showReader(){ $('progress').hidden=true;$('reader').hidden=false;renderReaderTasks();requestAnimationFrame(sizePage)}function goto(j,p,record=true){j=Math.min(30,Math.max(1,Number(j)||1));if(j!==juz){positionsForEdition()[juz]=page;resetPageChecks(juz,j);$('trackStatus').textContent='';}juz=j;page=Math.max(1,Math.min(count(juz),Number(p)||1));positionsForEdition()[juz]=page;showReader();if(record)dateActivity();else save();renderReader();renderLibrary()}
 function renderLibrary(){const root=$('juzList');root.replaceChildren();for(const j of range(30)){const r=el('div','juz-row'),b=button('',()=>{goto(j,positionsForEdition()[j]||1);if(innerWidth<=800)$('library').hidden=true},'juz-main'+(j===juz?' selected':''));b.append(el('span','juz-number',j));const text=el('span');text.append(el('b','',`Juz ${j}`),el('small','',`${count(j)} pages · ${data.marks.filter(m=>markInEdition(m)&&m.j===j).length} marks${edition==='original'&&replacements[j]?' · custom':''}`));b.append(text);const rep=button('↻',()=>openReplace(j),'replace-icon');rep.title=`Replace Juz ${j} images`;rep.setAttribute('aria-label',rep.title);const done=button('✓',()=>logRevision(j,[1,2,3,4]),'juz-done');done.title=`Log a whole Juz ${j} revision`;done.setAttribute('aria-label',done.title);r.append(b,done);if(edition==='original')r.append(rep);root.append(r)}}
 function renderReader(){const id=++loadId;$('readerTitle').textContent=`Juz ${juz}`;$('pageNum').value=page;$('pageNum').max=count();$('pageCount').textContent=count();$('prev').disabled=juz===1&&page===1;$('next').disabled=juz===30&&page===count();const img=$('pageImg'),file=edition==='alahazrat'?alahazrat?.juz[juz]?.[page-1]:edition==='hafizi'?hafizi.files[hafiziRange(juz)[0]+page-2]:replacements[juz]?.files[page-1];$('imageError').hidden=true;const old=currentURL;currentURL=null;let src;if(file){currentURL=URL.createObjectURL(file.blob);src=currentURL}else if(edition==='alahazrat')src=ALA_SOURCE+juz+'/'+alaNames(juz)[page-1];else src=`quran/${juz}/${encodeURIComponent(ORIGINAL[juz][page-1])}`;$('filename').textContent=`Juz_${juz}_page_${String(page).padStart(2,'0')} · ${file?.name||(edition==='alahazrat'?alaNames(juz)[page-1]:ORIGINAL[juz][page-1])||''}`;img.onload=()=>{if(id!==loadId)return;img.hidden=false;sizePage();renderMarks()};img.onerror=()=>{if(id!==loadId)return;img.hidden=true;$('imageError').hidden=false};img.src=src;if(old)URL.revokeObjectURL(old);$('stage').scrollTop=0;$('stage').scrollLeft=0;renderMarks();updateCounts();renderQuickTrack()}
-function sizePage(){const img=$('pageImg'),stage=$('stage');if(!img.naturalWidth||!stage.clientWidth)return;const w=Math.max(60,stage.clientWidth-4),h=Math.max(60,stage.clientHeight-4),ratio=img.naturalWidth/img.naturalHeight;let base=$('reader').classList.contains('focus-reading')?Math.max(w,h*ratio):data.view==='width'?w:data.view==='actual'?img.naturalWidth:Math.min(w,h*ratio);$('pageWrap').style.width=`${Math.round(base*zoom)}px`}
+function sizePage(){const img=$('pageImg'),stage=$('stage');if(!img.naturalWidth||!stage.clientWidth)return;const w=Math.max(60,stage.clientWidth-4),h=Math.max(60,stage.clientHeight-4),ratio=img.naturalWidth/img.naturalHeight;const reader=$('reader'),focused=reader.classList.contains('focus-reading'),clean=focused&&(reader.classList.contains('pseudo-full')||!!document.fullscreenElement);let base=clean?Math.min(w,h*ratio):focused?Math.max(w,h*ratio):data.view==='width'?w:data.view==='actual'?img.naturalWidth:Math.min(w,h*ratio);$('pageWrap').style.width=`${Math.round(base*zoom)}px`;syncSwipeTouchAction()}
 function updateCounts(){const all=data.marks.filter(markInEdition).length,j=data.marks.filter(m=>markInEdition(m)&&m.j===juz).length;$('totalBadge').textContent=all;$('juzMistakes').textContent=`${j} mistakes`;$('pageMistakes').textContent=`${currentMarks().length} mistakes`;$('progressMistakes').textContent=`Total mistakes: ${all}`;$('reviewHint').hidden=!data.marks.some(m=>markInEdition(m)&&m.j===juz&&stale(m))}
 function renderMarks(){const root=$('marks');root.replaceChildren();root.classList.toggle('interactive',mode!=='read');for(const m of currentMarks()){const b=button('',e=>{e.stopPropagation();if(mode==='erase'){removeMark(m.id);return}openMark(m)},'mark'+(stale(m)?' stale':''));b.style.left=m.x+'%';b.style.top=m.y+'%';b.title=m.note||'Mistake';b.setAttribute('aria-label',`${stale(m)?'Needs review: ':''}${m.note||'Mistake'}`);if(m.id===selectedMistake){b.style.outline='4px solid #ffb000';b.style.boxShadow='0 0 0 9px rgba(255,190,0,.45)';b.style.zIndex='5';b.dataset.revisionSelected='true'}root.append(b)}updateCounts();updateRevisionNav();const selected=root.querySelector('[data-revision-selected]');if(selected)requestAnimationFrame(()=>{if(selected.isConnected)selected.scrollIntoView({block:'nearest',inline:'nearest'})})}
 function newMark(e){if(mode!=='mark'||e.target!==$('marks'))return;const r=$('marks').getBoundingClientRect();if(!r.width||!r.height)return;const m={id:globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random(),j:juz,p:page,edition,x:100*(e.clientX-r.left)/r.width,y:100*(e.clientY-r.top)/r.height,note:'',version:version(juz),time:new Date().toISOString()};data.marks.push(m);undoAction={type:'add',id:m.id};const saved=save();renderMarks();renderLibrary();openMark(m);markStatus(saved?'Mistake saved. Add a note if you wish.':'Not saved to this browser. Try Save again or download a backup.',!saved)}
 function removeMark(id){const m=data.marks.find(x=>x.id===id);if(!m)return;data.marks=data.marks.filter(x=>x.id!==id);undoAction={type:'delete',mark:m};save();renderMarks();renderLibrary();if($('listDialog').open)renderMistakeList();toast('Mistake removed. Undo is available.')}
 function markStatus(message='',error=false){const status=$('markSaveStatus');status.textContent=message;status.classList.toggle('warning',error);status.hidden=!message}
-function openMark(m){markStatus();currentMark=m.id;$('mistakeLocation').textContent=`Juz ${m.j} · Page ${m.p}${stale(m)?' · Position needs review':''}`;$('note').value=m.note||'';$('reviewActions').hidden=!stale(m);$('movePage').max=count(m.j);$('movePage').value=Math.min(m.p,count(m.j));modal('mistakeDialog')}
+
+/* Rich mistake notes: plain text remains available for old clients, search and tooltips.
+   Only the supported colour/highlight markup is ever restored from storage. */
+const noteOriginal=$('note'), noteEditor=el('div','mistake-rich-note');
+noteEditor.id='note';noteEditor.contentEditable='true';noteEditor.dir='auto';
+noteEditor.setAttribute('role','textbox');noteEditor.setAttribute('aria-multiline','true');
+noteEditor.setAttribute('aria-label','Mistake note');noteEditor.setAttribute('data-placeholder','What do you need to revise?');
+const noteTools=el('div','mistake-note-tools');noteTools.setAttribute('role','toolbar');noteTools.setAttribute('aria-label','Note formatting');
+const noteLabel=noteOriginal.parentElement;noteLabel.replaceWith(el('div','mistake-note-label','Note (optional)'),noteTools,noteEditor);
+const noteCSS=el('style');
+noteCSS.textContent='.mistake-note-label{font-weight:700;margin:8px 0 4px}.mistake-note-tools{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}.mistake-note-tools button{min-height:40px;padding:5px 10px;font-size:15px;font-weight:700;border:1px solid #94a3b8;background:white;color:black;border-radius:7px}.mistake-note-tools button:focus-visible,.mistake-rich-note:focus-visible{outline:2px solid #2563eb;outline-offset:2px}.mistake-rich-note,.mistake-note-preview{font-family:"Noto Naskh Arabic","Noto Sans Arabic","Traditional Arabic",Arial,sans-serif;font-size:24px!important;font-weight:700;line-height:1.8;color:#000;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;unicode-bidi:plaintext}.mistake-rich-note{min-height:130px;max-height:32dvh;overflow:auto;border:1px solid #94a3b8;border-radius:9px;padding:10px;caret-color:#000}.mistake-rich-note:empty:before{content:attr(data-placeholder);color:#64748b;font-size:15px;font-weight:400;pointer-events:none}.mistake-note-preview{display:block;margin:4px 0;padding:4px 6px;border-radius:5px;font-size:22px!important}.mistake-note-preview span{font:inherit}';
+document.head.append(noteCSS);
+const notePalette={'black':'#000000','#000':'#000000','#000000':'#000000','rgb(0,0,0)':'#000000','red':'#b91c1c','#b91c1c':'#b91c1c','rgb(185,28,28)':'#b91c1c','green':'#15803d','#15803d':'#15803d','rgb(21,128,61)':'#15803d'};
+const noteYellow='#ffff00';
+function safeNoteMarkup(source){
+ const input=document.createElement('template');input.innerHTML=String(source||'');
+ const output=document.createElement('div');
+ const walk=(node,parent)=>{
+  if(node.nodeType===3){parent.append(document.createTextNode(node.data));return;}
+  if(node.nodeType!==1)return;
+  const tag=node.tagName.toLowerCase();if(['script','style','iframe','object','svg','math','img','video','audio','link','meta'].includes(tag))return;
+  if(tag==='br'){parent.append(el('br'));return;}
+  const out=el(tag==='div'||tag==='p'?'div':'span');
+  const colour=String(node.style?.color||node.getAttribute('color')||'').toLowerCase().replace(/\s/g,'');
+  const bg=String(node.style?.backgroundColor||'').toLowerCase().replace(/\s/g,'');
+  if(notePalette[colour])out.style.color=notePalette[colour];
+  if(['yellow','#ffff00','rgb(255,255,0)'].includes(bg)||tag==='mark')out.style.backgroundColor=noteYellow;
+  if(['transparent','rgba(0,0,0,0)','#ffffff','rgb(255,255,255)','white'].includes(bg))out.style.backgroundColor='transparent';
+  for(const child of node.childNodes)walk(child,out);
+  if(out.tagName==='SPAN'&&!out.getAttribute('style'))parent.append(...out.childNodes);else parent.append(out);
+ };
+ for(const child of input.content.childNodes)walk(child,output);
+ return output.innerHTML;
+}
+let savedNoteSelection=null;
+function rememberNoteSelection(){
+ const sel=window.getSelection();if(sel?.rangeCount&&noteEditor.contains(sel.anchorNode)&&noteEditor.contains(sel.focusNode))savedNoteSelection=sel.getRangeAt(0).cloneRange();
+}
+document.addEventListener('selectionchange',rememberNoteSelection);
+function noteCommand(command,value){
+ rememberNoteSelection();noteEditor.focus();
+ const sel=window.getSelection();
+ if(savedNoteSelection&&noteEditor.contains(savedNoteSelection.commonAncestorContainer)){sel.removeAllRanges();sel.addRange(savedNoteSelection);}
+ else if(!noteEditor.contains(sel.anchorNode)){const range=document.createRange();range.selectNodeContents(noteEditor);range.collapse(false);sel.removeAllRanges();sel.addRange(range);}
+ document.execCommand('styleWithCSS',false,true);
+ if(command==='hiliteColor'&&!document.execCommand(command,false,value))document.execCommand('backColor',false,value);
+ else if(command!=='hiliteColor')document.execCommand(command,false,value);
+ rememberNoteSelection();
+}
+for(const [label,command,value,style,description] of [
+ ['Black','foreColor','#000000','color:#000','Black text (default)'],
+ ['Red','foreColor','#b91c1c','color:#b91c1c','Red text'],
+ ['Green','foreColor','#15803d','color:#15803d','Green text'],
+ ['Highlight','hiliteColor',noteYellow,'background:#ffff00;color:#000','Yellow highlight'],
+ ['Clear highlight','hiliteColor','transparent','color:#000','Remove yellow highlight']
+]){
+ const b=button(label,()=>noteCommand(command,value));b.type='button';b.style.cssText=style;b.title=description;b.setAttribute('aria-label',description);
+ b.addEventListener('pointerdown',e=>{rememberNoteSelection();e.preventDefault();});noteTools.append(b);
+}
+noteEditor.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData?.getData('text/plain')||'');});
+noteEditor.addEventListener('drop',e=>e.preventDefault());
+function loadMistakeNote(m){
+ savedNoteSelection=null;
+ if(m.noteRich?.text===(m.note||'')&&typeof m.noteRich.html==='string')noteEditor.innerHTML=safeNoteMarkup(m.noteRich.html);
+ else noteEditor.textContent=m.note||'';
+}
+function storeMistakeNote(m){
+ m.note=noteEditor.innerText;
+ m.noteRich={text:m.note,html:safeNoteMarkup(noteEditor.innerHTML)};
+}
+function mistakeNotePreview(m){
+ const preview=el('small','mistake-note-preview');preview.dir='auto';
+ if(m.noteRich?.text===(m.note||'')&&typeof m.noteRich.html==='string'&&m.note)preview.innerHTML=safeNoteMarkup(m.noteRich.html);
+ else preview.textContent=m.note||'No note';
+ return preview;
+}
+
+function openMark(m){markStatus();currentMark=m.id;$('mistakeLocation').textContent=`Juz ${m.j} · Page ${m.p}${stale(m)?' · Position needs review':''}`;loadMistakeNote(m);$('reviewActions').hidden=!stale(m);$('movePage').max=count(m.j);$('movePage').value=Math.min(m.p,count(m.j));modal('mistakeDialog')}
 let revisionScope='all', selectedMistake=null;
 const prevMistake=button('← Previous mistake',()=>stepMistake(-1)), revisionStatus=el('span','',''), noteButton=button('View / edit note',()=>{const m=data.marks.find(m=>m.id===selectedMistake);if(m)openMark(m)}), listButton=button('Mistake list',()=>{renderMistakeList();modal('listDialog')});
 $('nextMistake').before(prevMistake);$('nextMistake').after(revisionStatus,noteButton,listButton);
@@ -44,10 +121,13 @@ function revisionList(scope=revisionScope){return data.marks.filter(m=>markInEdi
 function updateRevisionNav(){const ms=revisionList(),i=ms.findIndex(m=>m.id===selectedMistake);prevMistake.disabled=!ms.length||i===0;$('nextMistake').disabled=!ms.length||i===ms.length-1;noteButton.disabled=i<0;revisionStatus.textContent=(revisionScope==='all'?'All Juz':revisionScope==='review'?'Needs review':'Juz '+revisionScope)+' · '+(i>=0?'Mistake '+(i+1)+' of '+ms.length:ms.length+' mistakes');}
 function focusMistake(m){selectedMistake=m.id;goto(m.j,m.p);if(m.p>count(m.j))toast('Original page no longer exists. Use View / edit note to relocate this mistake.');}
 function stepMistake(dir){const ms=revisionList();if(!ms.length)return toast('No mistakes recorded');const i=ms.findIndex(m=>m.id===selectedMistake);const target=i<0?(dir>0?ms[0]:ms[ms.length-1]):ms[i+dir];if(target)focusMistake(target)}
-function renderMistakeList(){const sel=$('mistakeFilter');sel.replaceChildren();for(const [value,label] of [['all','All Juz'],...range(30).filter(j=>data.marks.some(m=>markInEdition(m)&&m.j===j)).map(j=>[String(j),'Juz '+j+' ('+data.marks.filter(m=>markInEdition(m)&&m.j===j).length+')']),['review','Needs review']]){const o=el('option','',label);o.value=value;sel.append(o)}if(![...sel.options].some(o=>o.value===revisionScope))revisionScope='all';sel.value=revisionScope;const filter=$('mistakeFilter').value,root=$('mistakeList');root.replaceChildren();let list=revisionList(filter);if(!list.length){root.append(el('p','','No mistakes recorded.'));return}for(const m of list){const r=el('div','list-row'),go=button(`Juz ${m.j} · Page ${m.p}`,()=>{close('listDialog');focusMistake(m)},'go');go.append(el('small','',`${m.note||'No note'}${stale(m)?' · Needs review':''}${m.p>count(m.j)?' · Original page no longer exists':''}`));r.append(go,button('Delete',()=>{if(confirm('Delete this mistake?'))removeMark(m.id)},'danger'));root.append(r)}}
+function removeJuzMistakes(j){if(!Number.isInteger(j)||j<1||j>30)return;const match=m=>markInEdition(m)&&m.j===j,removed=data.marks.filter(match);if(!removed.length)return;if(!confirm(`Delete all ${removed.length} mistake marks and notes in Juz ${j} of this Quran edition?${cloudSession?' This will also sync to your other devices.':''} Reading progress and recordings will not be affected.`))return;const before=data.marks;data.marks=before.filter(m=>!match(m));if(!save()){data.marks=before;return;}undoAction={type:'deleteJuz',marks:removed};if(removed.some(m=>m.id===selectedMistake))selectedMistake=null;if(removed.some(m=>m.id===currentMark))currentMark=null;renderMarks();renderLibrary();renderMistakeList();toast(`Deleted ${removed.length} mistakes from Juz ${j}. Undo is available.`);}
+function renderMistakeList(){const sel=$('mistakeFilter');sel.replaceChildren();for(const [value,label] of [['all','All Juz'],...range(30).map(j=>[String(j),'Juz '+j+' ('+data.marks.filter(m=>markInEdition(m)&&m.j===j).length+')']),['review','Needs review']]){const o=el('option','',label);o.value=value;sel.append(o)}if(![...sel.options].some(o=>o.value===revisionScope))revisionScope='all';sel.value=revisionScope;const filter=$('mistakeFilter').value,root=$('mistakeList');root.replaceChildren();let list=revisionList(filter);const selectedJuz=Number(filter),bulk=$('deleteJuzMistakes'),undoBulk=$('undoJuzMistakes');bulk.disabled=!Number.isInteger(selectedJuz)||selectedJuz<1||selectedJuz>30||!list.length;bulk.textContent=Number.isInteger(selectedJuz)&&selectedJuz>=1&&selectedJuz<=30?`Delete all mistakes in Juz ${selectedJuz} (${list.length})`:'Select a Juz to delete its mistakes';bulk.onclick=()=>removeJuzMistakes(selectedJuz);undoBulk.hidden=undoAction?.type!=='deleteJuz';undoBulk.onclick=()=>$('undo').click();if(!list.length){root.append(el('p','','No mistakes recorded.'));return}for(const m of list){const r=el('div','list-row'),go=button(`Juz ${m.j} · Page ${m.p}`,()=>{close('listDialog');focusMistake(m)},'go');go.append(mistakeNotePreview(m));if(stale(m)||m.p>count(m.j))go.append(el('small','',`${stale(m)?'Needs review':''}${m.p>count(m.j)?' · Original page no longer exists':''}`));r.append(go,button('Delete',()=>{if(confirm('Delete this mistake?'))removeMark(m.id)},'danger'));root.append(r)}}
 function turn(delta){if(page+delta>=1&&page+delta<=count())goto(juz,page+delta);else if(delta>0&&juz<30)goto(juz+1,1);else if(delta<0&&juz>1)goto(juz-1,count(juz-1))}
 let nativeFull=false;function exitReaderFull(){const r=$('reader');r.classList.remove('pseudo-full');document.body.style.overflow='';nativeFull=false;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});fullscreenLabel()}
-function toggleFull(){const r=$('reader');if(document.fullscreenElement||r.classList.contains('pseudo-full')){exitReaderFull();return}r.classList.add('pseudo-full');document.body.style.overflow='hidden';fullscreenLabel();const root=document.documentElement;if(root.requestFullscreen){root.requestFullscreen().then(()=>{nativeFull=!!document.fullscreenElement;fullscreenLabel()}).catch(()=>{nativeFull=false})}}
+function toggleFull(){const r=$('reader');if(document.fullscreenElement||r.classList.contains('pseudo-full')){exitReaderFull();return}r.classList.add('pseudo-full');document.body.style.overflow='hidden';fullscreenLabel();// Mobile browsers own the native fullscreen exit toast; avoid requesting it on touch devices.
+ const root=document.documentElement;const touchDevice=matchMedia('(any-pointer: coarse)').matches||navigator.maxTouchPoints>0||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+ if(!touchDevice&&root.requestFullscreen){root.requestFullscreen().then(()=>{nativeFull=!!document.fullscreenElement;fullscreenLabel()}).catch(()=>{nativeFull=false})}}
 function fullscreenLabel(){const on=!!document.fullscreenElement||$('reader').classList.contains('pseudo-full');$('full').textContent=on?'⛶ Exit full screen':'⛶ Full screen';requestAnimationFrame(sizePage)}
 function revCount(j,q){return data.revisions.filter(r=>r.j===j&&r.q===q&&activityOf(r)===activityMode).length}function level(n){return n===0?0:n<=2?1:n<=5?2:n<=9?3:4}function renderProgress(){renderDailyPlan();const root=$('revisionGrid');root.replaceChildren();for(const j of range(30)){const card=el('div','revision-card');card.append(el('b','',`Juz ${j}`));const qrow=el('div','quarters');for(const q of range(4)){const n=revCount(j,q),b=button(n?String(n):'·',()=>logRevision(j,[q]));b.dataset.level=level(n);b.title=`Log Juz ${j}, quarter ${q} (previous completions: ${n})`;b.setAttribute('aria-label',b.title);qrow.append(b)}card.append(qrow,button('✓ Whole Juz',()=>logRevision(j,[1,2,3,4]),'grid-done'));root.append(card)}$('completionTotal').textContent=`${data.revisions.filter(r=>activityOf(r)===activityMode).length} quarter completions`;renderTrackingSummary();renderMonthlyProgress();renderActivityHeatmap();updateCounts()}
 let monthOffset=0;
@@ -158,16 +238,66 @@ async function importAll(file){if(!file||edition!=='original')return;let done=0;
 function downloadBackup(){const payload={format:'my-hifz-progress-v2',exported:new Date().toISOString(),...data};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download=`My-Hifz-progress-${dayKey()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Progress backup downloaded. Keep replacement image ZIPs separately.')}
 async function restoreBackup(file){if(!file)return;try{const x=JSON.parse(await file.text());if(x.format!=='my-hifz-progress-v2'||!Array.isArray(x.marks)||!Array.isArray(x.revisions))throw Error('Unsupported backup format');if(!confirm(cloudSession?'Restore this backup? It replaces this signed-in account’s current progress and mistake notes on all synced devices, not the images. Download a backup first if needed.':'Restore this backup? It replaces current progress and mistake notes, not the images.'))return;data={...data,...x,positions:x.positions||{},days:x.days||{},versions:{}};lastRevision=null;undoAction=null;$('trackStatus').textContent='';juz=Math.min(30,Math.max(1,Number(x.juz)||1));page=Math.min(count(juz),Math.max(1,Number(edition!=='original'?positionsForEdition()[juz]:x.page)||1));$('view').value=data.view||'fit';save();renderLibrary();renderReader();renderProgress();toast('Progress restored')}catch(e){toast('Restore failed: '+e.message)}finally{$('restoreInput').value=''}}
 for(const id of ['quarterJuz','replaceJuz'])for(const j of range(30)){const o=el('option','',`Juz ${j}`);o.value=j;$(id).append(o)}
-for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>close(b.dataset.close);for(const b of document.querySelectorAll('.mode'))b.onclick=()=>{mode=b.dataset.mode;for(const x of document.querySelectorAll('.mode'))x.classList.toggle('active',x===b);$('hint').textContent=mode==='mark'?'Tap the word or line to mark a mistake.':mode==='erase'?'Tap an existing mark to erase it.':'Choose Mark and tap the mistake. Use Erase to remove a mark.';renderMarks()};$('marks').onclick=newMark;$('saveMark').onclick=()=>{const m=data.marks.find(m=>m.id===currentMark);if(!m){markStatus('Mistake not found. Please mark it again.',true);return}m.note=$('note').value;if(!save()){markStatus('Could not save. Your note is still here. Try again or download a backup.',true);return}renderMarks();renderLibrary();if($('listDialog').open)renderMistakeList();close('mistakeDialog');toast('Mistake saved')};$('deleteMark').onclick=()=>{removeMark(currentMark);close('mistakeDialog')};$('reviewMark').onclick=()=>{const m=data.marks.find(m=>m.id===currentMark);if(m){m.p=Math.max(1,Math.min(count(m.j),Number($('movePage').value)||1));m.note=$('note').value;m.version=version(m.j);save();goto(m.j,m.p);close('mistakeDialog');toast('Mark reviewed')}};
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>close(b.dataset.close);for(const b of document.querySelectorAll('.mode'))b.onclick=()=>{mode=b.dataset.mode;for(const x of document.querySelectorAll('.mode'))x.classList.toggle('active',x===b);$('hint').textContent=mode==='mark'?'Tap the word or line to mark a mistake.':mode==='erase'?'Tap an existing mark to erase it.':'Choose Mark and tap the mistake. Use Erase to remove a mark.';renderMarks()};$('marks').onclick=newMark;$('saveMark').onclick=()=>{const m=data.marks.find(m=>m.id===currentMark);if(!m){markStatus('Mistake not found. Please mark it again.',true);return}storeMistakeNote(m);if(!save()){markStatus('Could not save. Your note is still here. Try again or download a backup.',true);return}renderMarks();renderLibrary();if($('listDialog').open)renderMistakeList();close('mistakeDialog');toast('Mistake saved')};$('deleteMark').onclick=()=>{removeMark(currentMark);close('mistakeDialog')};$('reviewMark').onclick=()=>{const m=data.marks.find(m=>m.id===currentMark);if(m){m.p=Math.max(1,Math.min(count(m.j),Number($('movePage').value)||1));storeMistakeNote(m);m.version=version(m.j);save();goto(m.j,m.p);close('mistakeDialog');toast('Mark reviewed')}};
 $('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1);$('pageNum').onchange=()=>goto(juz,$('pageNum').value);$('view').value=data.view||'fit';$('view').onchange=()=>{data.view=$('view').value;zoom=1;save();sizePage()};$('zoomIn').onclick=()=>{zoom=Math.min(5,zoom*1.25);sizePage()};$('zoomOut').onclick=()=>{zoom=Math.max(.5,zoom/1.25);sizePage()};$('focusRead').onclick=()=>{const on=$('reader').classList.toggle('focus-reading');$('focusRead').textContent=on?'Show tools':'Hide tools';$('focusRead').setAttribute('aria-pressed',String(on));requestAnimationFrame(sizePage)};$('full').onclick=()=>{toggleFull();setTimeout(fullscreenLabel,100)};document.addEventListener('fullscreenchange',()=>{if(nativeFull&&!document.fullscreenElement){nativeFull=false;$('reader').classList.remove('pseudo-full');document.body.style.overflow=''}fullscreenLabel()});window.addEventListener('resize',sizePage);if(window.ResizeObserver)new ResizeObserver(sizePage).observe($('stage'));
-$('libraryBtn').onclick=()=>{$('library').hidden=!$('library').hidden;requestAnimationFrame(sizePage)};$('hideLibrary').onclick=()=>{$('library').hidden=true;requestAnimationFrame(sizePage)};$('progressBtn').onclick=showProgress;$('backReading').onclick=showReader;$('mistakesBtn').onclick=()=>{renderMistakeList();modal('listDialog')};$('mistakeFilter').onchange=()=>{revisionScope=$('mistakeFilter').value;selectedMistake=null;renderMistakeList();renderMarks()};$('nextMistake').onclick=()=>stepMistake(1);$('undo').onclick=()=>{if(!undoAction)return toast('Nothing to undo');const a=undoAction;undoAction=null;if(a.type==='add')data.marks=data.marks.filter(m=>m.id!==a.id);if(a.type==='delete')data.marks.push(a.mark);if(a.type==='revision')data.revisions=data.revisions.filter(r=>r.id!==a.id);save();renderMarks();renderLibrary();renderProgress();toast('Last action undone')};
+$('libraryBtn').onclick=()=>{$('library').hidden=!$('library').hidden;requestAnimationFrame(sizePage)};$('hideLibrary').onclick=()=>{$('library').hidden=true;requestAnimationFrame(sizePage)};$('progressBtn').onclick=showProgress;$('backReading').onclick=showReader;$('mistakesBtn').onclick=()=>{renderMistakeList();modal('listDialog')};$('mistakeFilter').onchange=()=>{revisionScope=$('mistakeFilter').value;selectedMistake=null;renderMistakeList();renderMarks()};$('nextMistake').onclick=()=>stepMistake(1);$('undo').onclick=()=>{if(!undoAction)return toast('Nothing to undo');const a=undoAction;undoAction=null;if(a.type==='add')data.marks=data.marks.filter(m=>m.id!==a.id);if(a.type==='delete')data.marks.push(a.mark);if(a.type==='deleteJuz'){const ids=new Set(data.marks.map(m=>m.id));data.marks.push(...a.marks.filter(m=>!ids.has(m.id)));}if(a.type==='revision')data.revisions=data.revisions.filter(r=>r.id!==a.id);save();renderMarks();renderLibrary();renderProgress();if($('listDialog').open)renderMistakeList();toast('Last action undone')};
 $('finishJuz').onclick=()=>logRevision(juz,[1,2,3,4]);$('undoRevision').onclick=undoLastRevision;$('undoProgress').onclick=undoLastRevision;$('logQuarter').onclick=()=>openQuarter();$('quarterJuz').onchange=updateQuarter;$('quarterNumber').onchange=updateQuarter;$('recordQuarter').onclick=recordQuarter;$('undoQuarter').onclick=undoQuarter;$('readQuarter').onclick=()=>{const j=+$('quarterJuz').value,q=+$('quarterNumber').value;close('quarterDialog');goto(j,Math.floor((q-1)*count(j)/4)+1)};
 $('replaceCurrent').onclick=()=>openReplace(juz);$('replaceJuz').onchange=()=>{$('resetJuz').disabled=!replacements[+$('replaceJuz').value];$('replaceFiles').value='';pending=[];$('preview').replaceChildren();$('applyReplace').disabled=true};$('replaceFiles').onchange=previewFiles;$('applyReplace').onclick=applyReplace;$('resetJuz').onclick=resetJuz;$('importAll').onclick=()=>$('allFiles').click();$('allFiles').onchange=()=>importAll($('allFiles').files[0]);$('backup').onclick=downloadBackup;$('restore').onclick=()=>$('restoreInput').click();$('restoreInput').onchange=()=>restoreBackup($('restoreInput').files[0]);
-document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||document.querySelector('dialog[open]'))return;if(e.key==='Escape'&&$('reader').classList.contains('pseudo-full')){toggleFull();fullscreenLabel()}if($('reader').hidden)return;if(e.key==='ArrowLeft'){e.preventDefault();turn(-1)}if(e.key==='ArrowRight'){e.preventDefault();turn(1)}if(e.key.toLowerCase()==='f'){e.preventDefault();toggleFull();setTimeout(fullscreenLabel,100)}});let touch=null;$('stage').addEventListener('touchstart',e=>{if(e.touches.length===1&&mode==='read'&&zoom===1)touch={x:e.touches[0].clientX,y:e.touches[0].clientY};else touch=null},{passive:true});$('stage').addEventListener('touchend',e=>{if(!touch)return;const dx=e.changedTouches[0].clientX-touch.x,dy=e.changedTouches[0].clientY-touch.y;touch=null;if(Math.abs(dx)>80&&Math.abs(dx)>Math.abs(dy)*1.6&&$('stage').scrollWidth<=$('stage').clientWidth+5)turn(dx<0?1:-1)},{passive:true});
+document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||document.querySelector('dialog[open]'))return;if(e.key==='Escape'&&$('reader').classList.contains('pseudo-full')){toggleFull();fullscreenLabel()}if($('reader').hidden)return;if(e.key==='ArrowLeft'){e.preventDefault();turn(1)}if(e.key==='ArrowRight'){e.preventDefault();turn(-1)}if(e.key.toLowerCase()==='f'){e.preventDefault();toggleFull();setTimeout(fullscreenLabel,100)}});// A rightward finger swipe turns forward in an Arabic/RTL book.
+let touch=null, swipeClickUntil=0;
+const swipeStage=$('stage');
+function swipeOwnsHorizontal(){return swipeStage.scrollWidth<=swipeStage.clientWidth+5||(zoom<=1.05&&data.view!=='actual');}
+function syncSwipeTouchAction(){
+ const focus=$('reader').classList.contains('focus-reading');
+ swipeStage.style.touchAction=(swipeOwnsHorizontal()?'pan-y':'pan-x pan-y')+(focus?'':' pinch-zoom');
+}
+swipeStage.addEventListener('touchstart',e=>{
+ swipeClickUntil=0;
+ if(e.touches.length!==1){touch=null;return;}
+ const p=e.touches[0];
+ touch={id:p.identifier,x:p.clientX,y:p.clientY,horizontal:false,owns:swipeOwnsHorizontal(),left:swipeStage.scrollLeft,max:Math.max(0,swipeStage.scrollWidth-swipeStage.clientWidth)};
+},{passive:true});
+swipeStage.addEventListener('touchmove',e=>{
+ if(!touch||e.touches.length!==1){touch=null;return;}
+ const p=e.touches[0];if(p.identifier!==touch.id){touch=null;return;}
+ const dx=p.clientX-touch.x,dy=p.clientY-touch.y;
+ if(!touch.horizontal){
+  if(Math.abs(dy)>12&&Math.abs(dy)>=Math.abs(dx)){touch=null;return;}
+  if(Math.abs(dx)<12||Math.abs(dx)<Math.abs(dy)*1.3)return;
+  const atEdge=dx>0?touch.left<=5:touch.left>=touch.max-5;
+  if(!touch.owns&&!atEdge){touch=null;return;}
+  if(!e.cancelable){touch=null;return;}
+  touch.horizontal=true;
+ }
+ if(e.cancelable)e.preventDefault();
+},{passive:false});
+swipeStage.addEventListener('touchend',e=>{
+ if(!touch)return;
+ const start=touch;touch=null;
+ if(e.touches.length||!start.horizontal)return;
+ const p=Array.from(e.changedTouches).find(t=>t.identifier===start.id);if(!p)return;
+ if(e.cancelable)e.preventDefault();
+ swipeClickUntil=Date.now()+350;
+ const dx=p.clientX-start.x,dy=p.clientY-start.y;
+ const threshold=Math.max(42,Math.min(70,swipeStage.clientWidth*.12));
+ if(Math.abs(dx)>=threshold&&Math.abs(dx)>Math.abs(dy)*1.3)turn(dx>0?1:-1);
+},{passive:false});
+swipeStage.addEventListener('touchcancel',()=>{touch=null;});
+swipeStage.addEventListener('click',e=>{if(Date.now()<swipeClickUntil&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();}},true);
 document.querySelector('main').inert=true;document.querySelector('header nav').inert=true;
 const unlockReader=()=>{document.querySelector('main').inert=false;document.querySelector('header nav').inert=false;};
 $('editionBtn').onclick=()=>{editionUI();modal('editionDialog')};$('editionSelect').onchange=()=>switchEdition($('editionSelect').value);$('hafiziZip').onchange=()=>installHafizi($('hafiziZip').files[0]);$('alaZip').onchange=()=>installAlahazrat($('alaZip').files[0]);
-const readerReady=(async()=>{try{db=await openDB();for(const j of range(30)){const r=await dbOp('get',j);if(r?.files?.length)replacements[j]=r}const h=await dbOp('get','hafizi-edition');if(h?.files?.length===610)hafizi=h;const a=await dbOp('get','alahazrat-edition');if(a?.version===ALA_VERSION&&Object.keys(a.juz||{}).length===30)alahazrat=a;try{const m=JSON.parse(localStorage.getItem('hifz-alahazrat-manifest')||'null');if(validAlaManifest(m))alahazratManifest=m;}catch{}const wanted=localStorage.getItem('hifz-quran-edition');if(wanted==='hafizi'&&hafizi||wanted==='alahazrat'&&alaReady()){edition=wanted;page=positionsForEdition()[juz]||1;}}catch(e){toast('Image storage unavailable. Try Chrome or Edge.')}editionUI();if(innerWidth<=800)$('library').hidden=true;goto(juz,page,false);renderProgress()})();
+// Storage and account services must never leave the entire reader inert.
+function startupDeadline(p,ms,label){let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' timed out')),ms)})]).finally(()=>clearTimeout(timer));}
+const readerReady=(async()=>{
+ try{
+  await startupDeadline((async()=>{db=await openDB();const result=await Promise.all([...range(30).map(j=>dbOp('get',j)),dbOp('get','hafizi-edition'),dbOp('get','alahazrat-edition')]);for(const j of range(30)){const r=result[j-1];if(r?.files?.length)replacements[j]=r;}const h=result[30],a=result[31];if(h?.files?.length===610)hafizi=h;if(a?.version===ALA_VERSION&&Object.keys(a.juz||{}).length===30)alahazrat=a;})(),6000,'Image storage');
+ }catch(e){console.warn(e);toast('Image storage could not load yet. Built-in pages are available; reload to retry imported scans.');}
+ try{const m=JSON.parse(localStorage.getItem('hifz-alahazrat-manifest')||'null');if(validAlaManifest(m))alahazratManifest=m;const wanted=localStorage.getItem('hifz-quran-edition');if((wanted==='hafizi'&&hafizi)||(wanted==='alahazrat'&&alaReady())){edition=wanted;page=positionsForEdition()[juz]||1;}}catch(e){console.warn(e);}
+ editionUI();if(innerWidth<=800)$('library').hidden=true;
+ // Render without saving or changing the existing reading record on startup.
+ juz=Math.max(1,Math.min(30,juz));page=Math.max(1,Math.min(count(juz),page));showReader();renderLibrary();renderReader();renderProgress();
+})().catch(e=>{console.error('Reader startup',e);toast('Reader startup was interrupted. Reload to retry.');try{renderLibrary();showReader();renderReader();}catch(err){console.error(err);}});
 
 // Cloud adapter: keep the existing reader and all its local controls intact.
 function refreshCloudState(next, {switching=false, followPosition=false}={}) {
@@ -188,7 +318,9 @@ readerReady.then(()=>import('./firebase-sync.js?v=2')).then(m=>m.startCloud({
   get:()=>data, guest:readGuest, fresh:freshData,
   setSession:s=>{cloudSession=s}, apply:refreshCloudState,
   notice:toast, ready:unlockReader
-})).catch(e=>{console.error(e);$('cloudStatus').textContent='Cloud service could not load. Reload when online before recording mistakes.';$('accountBtn').textContent='Account !';});
+})).catch(e=>{console.error(e);$('cloudStatus').textContent='Cloud service could not load. Guest records remain on this device; reload to reconnect.';$('accountBtn').textContent='Account !';unlockReader();});
+// If the cloud module or Google auth hangs, allow the local reader to be used.
+readerReady.finally(()=>setTimeout(unlockReader,3000));
 
 // Focus reader: anchored pinch zoom and double tap; native scrolling pans the page.
 (()=>{const stage=$('stage'),wrap=$('pageWrap');let pinch=null,tap=null,start=null,blocked=0;const focused=()=>$('reader').classList.contains('focus-reading');const distance=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);const center=t=>({x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2});function change(z,x,y){const a=wrap.getBoundingClientRect(),fx=(x-a.left)/a.width,fy=(y-a.top)/a.height;zoom=Math.max(.5,Math.min(5,z));sizePage();const b=wrap.getBoundingClientRect();stage.scrollLeft+=b.left+fx*b.width-x;stage.scrollTop+=b.top+fy*b.height-y;}stage.addEventListener('touchstart',e=>{if(!focused())return;if(e.touches.length===2){e.preventDefault();touch=null;tap=null;start=null;pinch={d:distance(e.touches),z:zoom};blocked=Date.now()+500;}else if(e.touches.length===1){start={x:e.touches[0].clientX,y:e.touches[0].clientY};}},{passive:false});stage.addEventListener('touchmove',e=>{if(!focused()||!pinch||e.touches.length!==2)return;e.preventDefault();const c=center(e.touches);change(pinch.z*distance(e.touches)/Math.max(1,pinch.d),c.x,c.y);blocked=Date.now()+500;},{passive:false});stage.addEventListener('touchend',e=>{if(!focused())return;if(pinch){touch=null;start=null;if(e.touches.length===0)pinch=null;blocked=Date.now()+500;return;}if(!start||e.touches.length)return;const p=e.changedTouches[0],now=Date.now();if(Math.hypot(p.clientX-start.x,p.clientY-start.y)<15&&now>blocked){if(tap&&now-tap.t<330&&Math.hypot(p.clientX-tap.x,p.clientY-tap.y)<35){e.preventDefault();change(zoom>1.05?1:2,p.clientX,p.clientY);tap=null;blocked=now+400;}else tap={t:now,x:p.clientX,y:p.clientY};}start=null;},{passive:false});stage.addEventListener('touchcancel',()=>{pinch=null;start=null;tap=null;touch=null;});stage.addEventListener('click',e=>{if(focused()&&Date.now()<blocked){e.preventDefault();e.stopImmediatePropagation();}},true);stage.addEventListener('dblclick',e=>{if(focused()&&Date.now()>blocked){e.preventDefault();change(zoom>1.05?1:2,e.clientX,e.clientY);}});})();
@@ -203,31 +335,37 @@ function dayTaskSlots(k,plans=data.dailyPlans||{}){
  return Array.from({length:4},(_,i)=>({i,a:i<2?'nazirah':'manzil',j:Number(plans[k]?.[i]||0)}));
 }
 function dailyFullLogs(k,logs=data.revisions){return fullJuzLogs(logs.filter(r=>dayKey(new Date(r.time))===k));}
+// Late task completions are assigned to their original plan date, but retain their actual reading timestamp.
+function taskLogDay(r){return /^carry-task-(\d{4}-\d{2}-\d{2})-/.exec(r.group||'')?.[1]||dayKey(new Date(r.time));}
+function plannedFullLogs(k,logs=data.revisions){return fullJuzLogs(logs.filter(r=>taskLogDay(r)===k));}
 function dayTaskStatuses(k,plans=data.dailyPlans||{},logs=data.revisions){
- const pool=dailyFullLogs(k,logs),seen=new Map();
+ const pool=plannedFullLogs(k,logs),seen=new Map();
  return dayTaskSlots(k,plans).map(x=>{const key=x.a+'|'+x.j,ordinal=(seen.get(key)||0)+1;seen.set(key,ordinal);const i=pool.findIndex(y=>y.a===x.a&&y.j===x.j);if(i>=0)pool.splice(i,1);return {...x,ordinal,done:!!x.j&&i>=0};});
 }
+function overdueTasks(today=dayKey(),plans=data.dailyPlans||{},logs=data.revisions){
+ return Object.keys(plans).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&k<today).sort().flatMap(k=>dayTaskStatuses(k,plans,logs).filter(x=>x.j&&!x.done).map(x=>({...x,k})));
+}
 function taskQuarterRecords(logs,k,a,j,ordinal,time){
- const rs=logs.filter(r=>activityOf(r)===a&&Number(r.j)===j&&dayKey(new Date(r.time))===k);
+ const rs=logs.filter(r=>activityOf(r)===a&&Number(r.j)===j&&taskLogDay(r)===k);
  const target=Math.min(...range(4).map(q=>rs.filter(r=>r.q===q).length))+1;
  if(target>ordinal)return [];
- const group='daily-task-'+k+'-'+a+'-'+j+'-'+target;
+ const group=(k===dayKey(new Date(time))?'daily-task-':'carry-task-')+k+'-'+a+'-'+j+'-'+target;
  return range(4).filter(q=>rs.filter(r=>r.q===q).length<target).map(q=>({id:group+'-'+q,group,j,q,time,activity:a}));
 }
 function taskLabel(a){return a==='manzil'?'Manzil':'Nazira';}
 function markDailyTask(i,k=dayKey()){
- if(k!==dayKey()){renderReaderTasks();renderDailyPlan();return;}
+ const today=dayKey();if(k>today){renderReaderTasks();renderDailyPlan();return;}
  const x=dayTaskStatuses(k)[i];if(!x?.j||x.done)return;
  const records=taskQuarterRecords(data.revisions,k,x.a,x.j,x.ordinal,new Date().toISOString());if(!records.length)return;
- const previousLast=lastRevision,previousDay=data.days[k];
- data.revisions.push(...records);data.days[k]=true;lastRevision={ids:records.map(r=>r.id),label:taskLabel(x.a)+' · Juz '+x.j};
- if(!save()){data.revisions=data.revisions.filter(r=>!records.some(n=>n.id===r.id));if(previousDay===undefined)delete data.days[k];else data.days[k]=previousDay;lastRevision=previousLast;renderReaderTasks();renderDailyPlan();return;}
+ const previousLast=lastRevision,previousDay=data.days[today];
+ data.revisions.push(...records);data.days[today]=true;lastRevision={ids:records.map(r=>r.id),label:taskLabel(x.a)+' · Juz '+x.j+(k<today?' · overdue':'')};
+ if(!save()){data.revisions=data.revisions.filter(r=>!records.some(n=>n.id===r.id));if(previousDay===undefined)delete data.days[today];else data.days[today]=previousDay;lastRevision=previousLast;renderReaderTasks();renderDailyPlan();return;}
  renderQuickTrack();renderProgress();if($('quarterDialog').open)updateQuarter();toast(taskLabel(x.a)+' · Juz '+x.j+' completed');
 }
 function undoDailyTask(i,k=dayKey()){
  if(k!==dayKey()){renderReaderTasks();renderDailyPlan();return;}
  const x=dayTaskStatuses(k)[i];if(!x?.done)return;
- const rs=dailyFullLogs(k).filter(y=>y.a===x.a&&y.j===x.j);
+ const rs=plannedFullLogs(k).filter(y=>y.a===x.a&&y.j===x.j);
  const group='daily-task-'+k+'-'+x.a+'-'+x.j+'-'+rs.length;
  const ids=data.revisions.filter(r=>r.group===group).map(r=>r.id);
  if(!ids.length||rs.length!==x.ordinal){toast('Already recorded. Existing revision history is preserved.');return;}
@@ -238,15 +376,24 @@ function undoDailyTask(i,k=dayKey()){
  renderQuickTrack();renderProgress();if($('quarterDialog').open)updateQuarter();toast('Completion undone');
 }
 function renderReaderTasks(){
- const k=dayKey(),ss=dayTaskStatuses(k);
+ const k=dayKey(),ss=dayTaskStatuses(k),overdue=overdueTasks(k);
  for(const a of ['manzil','nazirah']){
   const root=$(a==='manzil'?'readerManzil':'readerNazira');if(!root)continue;root.replaceChildren();
-  root.append(el('span','reader-task-label',taskLabel(a)));
+  const old=overdue.filter(x=>x.a===a);root.classList.toggle('has-overdue',old.length>0);root.append(el('span','reader-task-label',taskLabel(a)+(old.length?' · '+old.length+' left':'')));
   for(const x of ss.filter(v=>v.a===a)){
    const b=button('',()=>{if(!x.j){showProgress();return;}if(x.done)undoDailyTask(x.i,k);else markDailyTask(x.i,k);},'reader-task-number '+(x.j?(x.done?'is-done':'is-pending'):'is-unset'));
    b.type='button';b.append(el('span','task-digit',x.j?String(x.j):'+'));if(x.done)b.append(el('span','task-tick','✓'));
    b.setAttribute('aria-label',x.j?taskLabel(a)+' Juz '+x.j+(x.done?', completed':', mark completed'):'Set today’s '+taskLabel(a)+' task');
    if(x.j)b.setAttribute('aria-pressed',String(x.done));b.title=x.j?(x.done?'Completed · tap to undo a task-button completion':'Mark Juz '+x.j+' completed'):'Set today’s tasks';root.append(b);
+  }
+  if(old.length){
+   const backlog=el('div','reader-overdue-list');backlog.setAttribute('aria-label','Unfinished '+taskLabel(a)+' from previous days');
+   for(const x of old){
+    const b=button('',()=>markDailyTask(x.i,x.k),'reader-task-number is-overdue');
+    b.type='button';b.append(el('span','task-digit',String(x.j)),el('span','overdue-tag','Left'));
+    b.title=taskLabel(a)+' Juz '+x.j+' remaining from '+x.k+' · tap to complete';b.setAttribute('aria-label',b.title);backlog.append(b);
+   }
+   root.append(backlog);
   }
  }
 }
@@ -261,8 +408,16 @@ function renderDailyPlan(){
  const counts=rows=>['nazirah','manzil'].map(a=>rows.filter(x=>x.a===a).length);
  const charts=el('div');charts.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px';
  for(const [label,start,target] of [['Today',today,2],['This week',dayKey(week),14],['This month',dayKey(month),60]]){
- const rows=fullJuzLogs(logs.filter(r=>{const k=dayKey(new Date(r.time));return k>=start&&k<=today})), ns=counts(rows), n=ns.reduce((v,x)=>v+Math.min(x,target),0), total=target*2;
- const c=el('div');c.style.cssText='text-align:center;padding:10px;border:1px solid #8885;border-radius:12px';const ring=el('div');ring.style.cssText='width:100px;height:100px;margin:8px auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#15803d '+(100*n/total)+'%,#b94b4b 0)';const center=el('strong','',Math.round(100*n/total)+'%');center.style.cssText='display:grid;place-items:center;background:Canvas;color:CanvasText;border-radius:50%;width:76px;height:76px';ring.append(center);c.append(el('strong','',label),ring,el('div','',n+'/'+total+' Juz · '+(total-n)+' left'),el('small','','Nazra '+ns[0]+'/'+target+' · Manzil '+ns[1]+'/'+target));charts.append(c)}
+ const rows=fullJuzLogs(logs.filter(r=>{const k=dayKey(new Date(r.time));return k>=start&&k<=today})), ns=counts(rows), n=ns[0]+ns[1], total=target*2;
+ const elapsed=label==='Today'?1:label==='This week'?(now.getDay()+6)%7+1:now.getDate();
+ const pace=Math.min(total,elapsed*4), ahead=n-pace, extra=Math.max(0,n-total), remaining=Math.max(0,total-n), percent=Math.round(100*n/total);
+ const c=el('div');c.style.cssText='text-align:center;padding:10px;border:1px solid #8885;border-radius:12px';
+ const ring=el('div');ring.style.cssText='position:relative;width:100px;height:100px;margin:8px auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#15803d '+Math.min(100,100*n/total)+'%,#b94b4b 0)';
+ const center=el('strong','',percent+'%');center.style.cssText='display:grid;place-items:center;background:Canvas;color:CanvasText;border-radius:50%;width:76px;height:76px';ring.append(center);
+ if(ahead>0){const star=el('span','','★');star.style.cssText='position:absolute;top:-5px;right:-5px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:22px;line-height:1;color:#713f12;background:#facc15;border:2px solid Canvas;box-shadow:0 1px 4px #0004';star.title=extra>0?extra+' Juz above target':ahead+' Juz ahead of pace';star.setAttribute('aria-label',star.title);ring.append(star);}
+ c.append(el('strong','',label),ring,el('div','',n+'/'+total+' Juz · '+(extra>0?'+'+extra+' extra':remaining+' left')),el('small','','Nazra '+ns[0]+'/'+target+' · Manzil '+ns[1]+'/'+target));
+ if(ahead>0){const note=el('div','',extra>0?'★ Target exceeded':'★ '+ahead+' Juz ahead of pace');note.style.cssText='font-weight:700;font-size:12px;color:CanvasText;margin-top:5px';c.append(note);}
+ charts.append(c)}
  const taskColumns=el('div');taskColumns.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start';const todayCol=el('section'),historyCol=el('section');for(const col of [todayCol,historyCol])col.style.cssText='display:grid;gap:8px;min-width:0;overflow-wrap:anywhere';taskColumns.append(todayCol,historyCol);root.append(charts,taskColumns);todayCol.append(el('h2','','Today’s tasks'));
  const status=statuses(today);todayCol.append(el('strong','',status.filter(x=>x.done).length+'/4 planned tasks completed'));
  status.forEach((x,i)=>{const row=el('div');row.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';const sel=el('select');sel.setAttribute('aria-label',(i<2?'Nazra':'Manzil')+' task '+(i%2+1));for(const j of [0,...range(30)]){const o=el('option','',j?'Juz '+j:'Select Juz');o.value=j;sel.append(o)}sel.value=x.j;sel.onchange=()=>{const p=(data.dailyPlans??={});const v=slots(today).map(t=>t.j);v[i]=Number(sel.value);p[today]=v;save();renderDailyPlan();renderReaderTasks()};const b=button(x.done?'Completed ✓': 'Mark completed',()=>markDailyTask(i,today),x.done?'daily-plan-done':'');b.disabled=!x.j||x.done;row.append(el('strong','',i<2?'Nazra':'Manzil'),sel,b);todayCol.append(row)});
@@ -273,7 +428,11 @@ function renderDailyPlan(){
   for(const a of ['nazirah','manzil']){
    const line=el('div','daily-history-line');line.append(el('strong','daily-history-label '+a,taskLabel(a)));
    const done=rows.filter(x=>x.a===a);for(const x of done){const chip=el('span','history-juz is-done '+a,'Juz '+x.j+' ✓');chip.title=taskLabel(a)+' completed';line.append(chip);}
-   for(const x of ss.filter(x=>x.a===a&&x.j&&!x.done)){const chip=el('span','history-juz is-pending','Juz '+x.j+' ×');chip.title='Planned but not completed';line.append(chip);}
+   for(const x of ss.filter(x=>x.a===a&&x.j&&!x.done)){const chip=button('Juz '+x.j+' · Left',()=>markDailyTask(x.i,k),'history-juz is-pending');chip.title='Complete remaining task from '+k;line.append(chip);}
+   for(const x of ss.filter(x=>x.a===a&&x.j&&x.done)){
+    const late=logs.some(r=>taskLogDay(r)===k&&dayKey(new Date(r.time))>k&&activityOf(r)===a&&Number(r.j)===x.j);
+    if(late)line.append(el('span','history-juz is-done '+a,'Juz '+x.j+' ✓ late'));
+   }
    if(!done.length&&!ss.some(x=>x.a===a&&x.j&&!x.done))line.append(el('span','daily-history-none','None'));
    box.append(line);
   }
@@ -284,3 +443,4 @@ function renderDailyPlan(){
 }
 // Refresh today's badges after returning to the app or crossing midnight.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderReaderTasks();if(!$('progress').hidden)renderDailyPlan();}});
+let lastTaskDay=dayKey();setInterval(()=>{const k=dayKey();if(k!==lastTaskDay){lastTaskDay=k;renderReaderTasks();if(!$('progress').hidden)renderDailyPlan();}},30000);
