@@ -343,7 +343,11 @@ stop.onclick=miniStop.onclick=()=>{if(recorder&&['recording','paused'].includes(
 })();
 </script><script src="smart-revision.js?v=1"></script><style>@media(max-width:480px){#smartRevisionBtn{font-size:10px}.top nav{justify-content:flex-start}.top #libraryBtn{padding:4px 5px}}</style><style>
 #stage{background-color:var(--reading-page-colour,#DBFBF0)}
-#stage[data-reading-night="true"] #pageImg{filter:grayscale(1) invert(1)}
+/* Blend the scanned paper itself with the selected colour, not just the margins.
+   Isolate the page so mistake overlays and the rest of the reader are unaffected. */
+#stage #pageWrap{background-color:var(--reading-page-colour,#DBFBF0);isolation:isolate}
+#stage:not([data-reading-night="true"]) #pageImg{mix-blend-mode:multiply}
+#stage[data-reading-night="true"] #pageImg{mix-blend-mode:normal;filter:grayscale(1) invert(1)}
 </style>
 <script>
 (function(){
