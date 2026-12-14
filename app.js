@@ -188,15 +188,15 @@ async function exportCurrentJuzMistakes(){
   const printButton=add(doc.body,'button','Print / Save as PDF');printButton.setAttribute('onclick','window.print()');
   const missing=marks.filter(m=>!normalizeVerseRef(m.verseRef)).length;
   if(missing)add(doc.body,'p',missing+' mistake(s) have no valid verse reference; their page and notes are included.');
-  function verseLine(article,ref,prev){
-   const line=add(article,'p',null,'ayah '+(prev?'prev':'wrong'));line.dir='rtl';
-   line.append(doc.createTextNode((prev?'(':'')+textFor(ref)+(prev?')':'')));
-   line.append(doc.createTextNode(' '));add(line,'span',ref,'ref');
+  function verseLine(article,ref,previous){
+   const line=add(article,'p',null,'ayah');line.dir='rtl';
+   if(previous){add(line,'span','['+textFor(previous)+']','prev');line.append(doc.createTextNode(' '));}
+   add(line,'span',textFor(ref),'wrong');
   }
   for(const [i,m] of marks.entries()){
    const article=add(doc.body,'article');const ref=normalizeVerseRef(m.verseRef);
    add(article,'h2',(i+1)+'. Page '+m.p+(ref?' · '+ref:' · Verse not entered'));
-   if(ref){const p=withPrevious?previousVerseRef(ref):'';if(p)verseLine(article,p,true);verseLine(article,ref,false);}
+   if(ref)verseLine(article,ref,withPrevious?previousVerseRef(ref):'');
    if(m.note){const note=add(article,'div',null,'note');note.dir='auto';note.style.fontSize=validNoteSize(m.noteFontSize??24)+'px';if(m.noteRich?.text===m.note&&typeof m.noteRich.html==='string')note.innerHTML=safeNoteMarkup(m.noteRich.html);else note.textContent=m.note;}
   }
   if(refs.length)add(doc.body,'footer','Arabic Quran text: Al Quran Cloud (quran-uthmani), https://alquran.cloud/');
