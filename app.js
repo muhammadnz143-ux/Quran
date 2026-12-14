@@ -45,6 +45,25 @@ noteEditor.setAttribute('role','textbox');noteEditor.setAttribute('aria-multilin
 noteEditor.setAttribute('aria-label','Mistake note');noteEditor.setAttribute('data-placeholder','What do you need to revise?');
 const noteTools=el('div','mistake-note-tools');noteTools.setAttribute('role','toolbar');noteTools.setAttribute('aria-label','Note formatting');
 const noteLabel=noteOriginal.parentElement;noteLabel.replaceWith(el('div','mistake-note-label','Note (optional)'),noteTools,noteEditor);
+const verseLabel=el('label','','Mistaken verse (optional, e.g. 2:30)');
+const verseInput=el('input');verseInput.type='text';verseInput.id='mistakeVerseRef';verseInput.placeholder='2:30';verseInput.dir='ltr';verseInput.autocomplete='off';verseInput.maxLength=16;verseLabel.htmlFor=verseInput.id;verseLabel.append(verseInput);noteTools.previousElementSibling.before(verseLabel);
+const verseCounts=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
+function normalizeVerseRef(raw){
+ const v=String(raw||'').trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776));
+ if(!v)return '';
+ const m=/^(\d{1,3})\s*:\s*(\d{1,3})$/.exec(v);
+ if(!m||+m[1]<1||+m[1]>114||+m[2]<1||+m[2]>verseCounts[+m[1]-1])return null;
+ return +m[1]+':'+ +m[2];
+}
+function previousVerseRef(ref){const [surah,ayah]=ref.split(':').map(Number);return ayah>1?surah+':'+(ayah-1):surah>1?(surah-1)+':'+verseCounts[surah-2]:'';}
+let noteFontSize=24;
+function validNoteSize(v){return Number.isFinite(Number(v))?Math.min(40,Math.max(12,Number(v))):24;}
+const sizeReadout=el('span','','24 px');sizeReadout.style.cssText='align-self:center;font-size:12px';
+function applyNoteSize(v){noteFontSize=validNoteSize(v);noteEditor.style.setProperty('font-size',noteFontSize+'px','important');sizeReadout.textContent=noteFontSize+' px';}
+for(const [label,delta,desc] of [['A−',-2,'Decrease note font'],['A+',2,'Increase note font']]){
+ const b=button(label,()=>applyNoteSize(noteFontSize+delta));b.type='button';b.title=desc;b.setAttribute('aria-label',desc);b.addEventListener('pointerdown',e=>{rememberNoteSelection();e.preventDefault();});noteTools.append(b);
+}
+noteTools.append(sizeReadout);
 const noteCSS=el('style');
 noteCSS.textContent='.mistake-note-label{font-weight:700;margin:8px 0 4px}.mistake-note-tools{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}.mistake-note-tools button{min-height:40px;padding:5px 10px;font-size:15px;font-weight:700;border:1px solid #94a3b8;background:white;color:black;border-radius:7px}.mistake-note-tools button:focus-visible,.mistake-rich-note:focus-visible{outline:2px solid #2563eb;outline-offset:2px}.mistake-rich-note,.mistake-note-preview{font-family:"Noto Naskh Arabic","Noto Sans Arabic","Traditional Arabic",Arial,sans-serif;font-size:24px!important;font-weight:700;line-height:1.8;color:#000;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;unicode-bidi:plaintext}.mistake-rich-note{min-height:130px;max-height:32dvh;overflow:auto;border:1px solid #94a3b8;border-radius:9px;padding:10px;caret-color:#000}.mistake-rich-note:empty:before{content:attr(data-placeholder);color:#64748b;font-size:15px;font-weight:400;pointer-events:none}.mistake-note-preview{display:block;margin:4px 0;padding:4px 6px;border-radius:5px;font-size:22px!important}.mistake-note-preview span{font:inherit}';
 document.head.append(noteCSS);
@@ -99,15 +118,22 @@ noteEditor.addEventListener('paste',e=>{e.preventDefault();document.execCommand(
 noteEditor.addEventListener('drop',e=>e.preventDefault());
 function loadMistakeNote(m){
  savedNoteSelection=null;
+ verseInput.value=m.verseRef||'';
+ applyNoteSize(m.noteFontSize??24);
  if(m.noteRich?.text===(m.note||'')&&typeof m.noteRich.html==='string')noteEditor.innerHTML=safeNoteMarkup(m.noteRich.html);
  else noteEditor.textContent=m.note||'';
 }
 function storeMistakeNote(m){
+ const ref=normalizeVerseRef(verseInput.value);
+ if(ref===null){markStatus('Enter a valid Surah:verse reference, for example 2:30, or leave it empty.',true);verseInput.focus();return false;}
+ m.verseRef=ref;
+ m.noteFontSize=noteFontSize;
  m.note=noteEditor.innerText;
  m.noteRich={text:m.note,html:safeNoteMarkup(noteEditor.innerHTML)};
+ return true;
 }
 function mistakeNotePreview(m){
- const preview=el('small','mistake-note-preview');preview.dir='auto';
+ const preview=el('small','mistake-note-preview');preview.dir='auto';if(m.noteFontSize!=null)preview.style.setProperty('font-size',validNoteSize(m.noteFontSize)+'px','important');
  if(m.noteRich?.text===(m.note||'')&&typeof m.noteRich.html==='string'&&m.note)preview.innerHTML=safeNoteMarkup(m.noteRich.html);
  else preview.textContent=m.note||'No note';
  return preview;
@@ -122,7 +148,65 @@ function updateRevisionNav(){const ms=revisionList(),i=ms.findIndex(m=>m.id===se
 function focusMistake(m){selectedMistake=m.id;goto(m.j,m.p);if(m.p>count(m.j))toast('Original page no longer exists. Use View / edit note to relocate this mistake.');}
 function stepMistake(dir){const ms=revisionList();if(!ms.length)return toast('No mistakes recorded');const i=ms.findIndex(m=>m.id===selectedMistake);const target=i<0?(dir>0?ms[0]:ms[ms.length-1]):ms[i+dir];if(target)focusMistake(target)}
 function removeJuzMistakes(j){if(!Number.isInteger(j)||j<1||j>30)return;const match=m=>markInEdition(m)&&m.j===j,removed=data.marks.filter(match);if(!removed.length)return;if(!confirm(`Delete all ${removed.length} mistake marks and notes in Juz ${j} of this Quran edition?${cloudSession?' This will also sync to your other devices.':''} Reading progress and recordings will not be affected.`))return;const before=data.marks;data.marks=before.filter(m=>!match(m));if(!save()){data.marks=before;return;}undoAction={type:'deleteJuz',marks:removed};if(removed.some(m=>m.id===selectedMistake))selectedMistake=null;if(removed.some(m=>m.id===currentMark))currentMark=null;renderMarks();renderLibrary();renderMistakeList();toast(`Deleted ${removed.length} mistakes from Juz ${j}. Undo is available.`);}
-function renderMistakeList(){const sel=$('mistakeFilter');sel.replaceChildren();for(const [value,label] of [['all','All Juz'],...range(30).map(j=>[String(j),'Juz '+j+' ('+data.marks.filter(m=>markInEdition(m)&&m.j===j).length+')']),['review','Needs review']]){const o=el('option','',label);o.value=value;sel.append(o)}if(![...sel.options].some(o=>o.value===revisionScope))revisionScope='all';sel.value=revisionScope;const filter=$('mistakeFilter').value,root=$('mistakeList');root.replaceChildren();let list=revisionList(filter);const selectedJuz=Number(filter),bulk=$('deleteJuzMistakes'),undoBulk=$('undoJuzMistakes');bulk.disabled=!Number.isInteger(selectedJuz)||selectedJuz<1||selectedJuz>30||!list.length;bulk.textContent=Number.isInteger(selectedJuz)&&selectedJuz>=1&&selectedJuz<=30?`Delete all mistakes in Juz ${selectedJuz} (${list.length})`:'Select a Juz to delete its mistakes';bulk.onclick=()=>removeJuzMistakes(selectedJuz);undoBulk.hidden=undoAction?.type!=='deleteJuz';undoBulk.onclick=()=>$('undo').click();if(!list.length){root.append(el('p','','No mistakes recorded.'));return}for(const m of list){const r=el('div','list-row'),go=button(`Juz ${m.j} · Page ${m.p}`,()=>{close('listDialog');focusMistake(m)},'go');go.append(mistakeNotePreview(m));if(stale(m)||m.p>count(m.j))go.append(el('small','',`${stale(m)?'Needs review':''}${m.p>count(m.j)?' · Original page no longer exists':''}`));r.append(go,button('Delete',()=>{if(confirm('Delete this mistake?'))removeMark(m.id)},'danger'));root.append(r)}}
+function renderMistakeList(){exportButton.textContent='Export Juz '+juz+' mistakes';exportStatus.textContent='';const sel=$('mistakeFilter');sel.replaceChildren();for(const [value,label] of [['all','All Juz'],...range(30).map(j=>[String(j),'Juz '+j+' ('+data.marks.filter(m=>markInEdition(m)&&m.j===j).length+')']),['review','Needs review']]){const o=el('option','',label);o.value=value;sel.append(o)}if(![...sel.options].some(o=>o.value===revisionScope))revisionScope='all';sel.value=revisionScope;const filter=$('mistakeFilter').value,root=$('mistakeList');root.replaceChildren();let list=revisionList(filter);const selectedJuz=Number(filter),bulk=$('deleteJuzMistakes'),undoBulk=$('undoJuzMistakes');bulk.disabled=!Number.isInteger(selectedJuz)||selectedJuz<1||selectedJuz>30||!list.length;bulk.textContent=Number.isInteger(selectedJuz)&&selectedJuz>=1&&selectedJuz<=30?`Delete all mistakes in Juz ${selectedJuz} (${list.length})`:'Select a Juz to delete its mistakes';bulk.onclick=()=>removeJuzMistakes(selectedJuz);undoBulk.hidden=undoAction?.type!=='deleteJuz';undoBulk.onclick=()=>$('undo').click();if(!list.length){root.append(el('p','','No mistakes recorded.'));return}for(const m of list){const r=el('div','list-row'),go=button(`Juz ${m.j} · Page ${m.p}`,()=>{close('listDialog');focusMistake(m)},'go');if(m.verseRef)go.append(el('small','','Verse '+m.verseRef));go.append(mistakeNotePreview(m));if(stale(m)||m.p>count(m.j))go.append(el('small','',`${stale(m)?'Needs review':''}${m.p>count(m.j)?' · Original page no longer exists':''}`));r.append(go,button('Delete',()=>{if(confirm('Delete this mistake?'))removeMark(m.id)},'danger'));root.append(r)}}
+// Export the currently open Juz, independently of the list's filter.
+const exportArea=el('div','actions');
+const previousLabel=el('label','',' Include previous verse (green, in brackets)');
+const previousCheck=el('input');previousCheck.type='checkbox';previousCheck.checked=true;previousLabel.prepend(previousCheck);
+previousLabel.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap';
+const exportStatus=el('p','small');exportStatus.setAttribute('role','status');
+const exportButton=button('Export current Juz mistakes',exportCurrentJuzMistakes);exportButton.type='button';
+exportArea.append(previousLabel,exportButton,exportStatus);$('mistakeList').before(exportArea);
+const exportSurahCache=new Map();
+async function exportSurah(n){
+ if(exportSurahCache.has(n))return exportSurahCache.get(n);
+ const url='https://api.alquran.cloud/v1/surah/'+n+'/quran-uthmani';
+ const response=await fetch(url,{signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw Error('Quran text service unavailable');
+ const json=await response.json(),surah=json.data;
+ if(json.code!==200||surah?.number!==n||!Array.isArray(surah.ayahs)||surah.ayahs.length!==verseCounts[n-1]||surah.ayahs.some((a,i)=>a.numberInSurah!==i+1||typeof a.text!=='string'||!a.text.trim()))throw Error('Unexpected Quran text response');
+ exportSurahCache.set(n,surah.ayahs);return surah.ayahs;
+}
+async function exportCurrentJuzMistakes(){
+ const j=juz,selectedEdition=edition,withPrevious=previousCheck.checked;
+ const marks=revisionList(String(j)).map(m=>({...m}));
+ if(!marks.length){exportStatus.textContent='No mistakes in current Juz '+j+'.';return;}
+ exportButton.disabled=true;exportStatus.textContent='Preparing Juz '+j+'…';
+ try{
+  const refs=marks.map(m=>normalizeVerseRef(m.verseRef)).filter(Boolean);
+  const needed=new Set();
+  for(const ref of refs){needed.add(+ref.split(':')[0]);if(withPrevious){const p=previousVerseRef(ref);if(p)needed.add(+p.split(':')[0]);}}
+  const surahs=new Map();
+  const numbers=[...needed];for(let i=0;i<numbers.length;i+=4)await Promise.all(numbers.slice(i,i+4).map(async n=>surahs.set(n,await exportSurah(n))));
+  const textFor=ref=>{const [n,a]=ref.split(':').map(Number);return surahs.get(n)[a-1].text;};
+  const doc=document.implementation.createHTMLDocument('Juz '+j+' — Mistakes');
+  doc.documentElement.lang='en';const meta=doc.createElement('meta');meta.setAttribute('charset','utf-8');doc.head.prepend(meta);
+  const css=doc.createElement('style');css.textContent='body{max-width:800px;margin:24px auto;padding:0 16px;color:#111;background:white;font-family:Arial,sans-serif}h1{font-size:24px}article{border-bottom:1px solid #ddd;padding:12px 0;break-inside:avoid}h2{font-size:15px;margin:0 0 5px}.ayah{font-family:"Noto Naskh Arabic","Traditional Arabic",Arial,sans-serif;font-size:27px;line-height:1.9;text-align:right;margin:5px 0;white-space:pre-wrap}.prev{color:#15803d}.wrong{color:#b91c1c}.note{white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold;line-height:1.8}.ref{font:13px Arial,sans-serif;direction:ltr;unicode-bidi:isolate;display:inline-block}footer{font-size:12px;color:#555;margin-top:20px}@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{margin:0;max-width:none}button{display:none}}';doc.head.append(css);
+  const add=(parent,tag,content,cls)=>{const node=doc.createElement(tag);if(content!=null)node.textContent=content;if(cls)node.className=cls;parent.append(node);return node;};
+  add(doc.body,'h1','Juz '+j+' — Mistakes ('+marks.length+')');
+  add(doc.body,'p','Quran edition: '+selectedEdition+' · '+dayKey());
+  const printButton=add(doc.body,'button','Print / Save as PDF');printButton.setAttribute('onclick','window.print()');
+  const missing=marks.filter(m=>!normalizeVerseRef(m.verseRef)).length;
+  if(missing)add(doc.body,'p',missing+' mistake(s) have no valid verse reference; their page and notes are included.');
+  function verseLine(article,ref,prev){
+   const line=add(article,'p',null,'ayah '+(prev?'prev':'wrong'));line.dir='rtl';
+   line.append(doc.createTextNode((prev?'(':'')+textFor(ref)+(prev?')':'')));
+   line.append(doc.createTextNode(' '));add(line,'span',ref,'ref');
+  }
+  for(const [i,m] of marks.entries()){
+   const article=add(doc.body,'article');const ref=normalizeVerseRef(m.verseRef);
+   add(article,'h2',(i+1)+'. Page '+m.p+(ref?' · '+ref:' · Verse not entered'));
+   if(ref){const p=withPrevious?previousVerseRef(ref):'';if(p)verseLine(article,p,true);verseLine(article,ref,false);}
+   if(m.note){const note=add(article,'div',null,'note');note.dir='auto';note.style.fontSize=validNoteSize(m.noteFontSize??24)+'px';if(m.noteRich?.text===m.note&&typeof m.noteRich.html==='string')note.innerHTML=safeNoteMarkup(m.noteRich.html);else note.textContent=m.note;}
+  }
+  if(refs.length)add(doc.body,'footer','Arabic Quran text: Al Quran Cloud (quran-uthmani), https://alquran.cloud/');
+  const html='<!doctype html>\n'+doc.documentElement.outerHTML;
+  const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+  const a=el('a');a.href=url;a.download='My-Hifz-Juz-'+j+'-mistakes-'+dayKey()+'.html';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  exportStatus.textContent='Exported '+marks.length+' mistakes from Juz '+j+'.';
+ }catch(e){exportStatus.textContent='Export could not retrieve Quran verses. Check your internet connection and try again. No incomplete file was downloaded.';}
+ finally{exportButton.disabled=false;}
+}
 function turn(delta){if(page+delta>=1&&page+delta<=count())goto(juz,page+delta);else if(delta>0&&juz<30)goto(juz+1,1);else if(delta<0&&juz>1)goto(juz-1,count(juz-1))}
 let nativeFull=false;function exitReaderFull(){const r=$('reader');r.classList.remove('pseudo-full');document.body.style.overflow='';nativeFull=false;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});fullscreenLabel()}
 function toggleFull(){const r=$('reader');if(document.fullscreenElement||r.classList.contains('pseudo-full')){exitReaderFull();return}r.classList.add('pseudo-full');document.body.style.overflow='hidden';fullscreenLabel();// Mobile browsers own the native fullscreen exit toast; avoid requesting it on touch devices.
@@ -227,7 +311,7 @@ async function importAll(file){if(!file||edition!=='original')return;let done=0;
 function downloadBackup(){const payload={format:'my-hifz-progress-v2',exported:new Date().toISOString(),...data};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download=`My-Hifz-progress-${dayKey()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Progress backup downloaded. Keep replacement image ZIPs separately.')}
 async function restoreBackup(file){if(!file)return;try{const x=JSON.parse(await file.text());if(x.format!=='my-hifz-progress-v2'||!Array.isArray(x.marks)||!Array.isArray(x.revisions))throw Error('Unsupported backup format');if(!confirm(cloudSession?'Restore this backup? It replaces this signed-in account’s current progress and mistake notes on all synced devices, not the images. Download a backup first if needed.':'Restore this backup? It replaces current progress and mistake notes, not the images.'))return;data={...data,...x,positions:x.positions||{},days:x.days||{},versions:{}};lastRevision=null;undoAction=null;$('trackStatus').textContent='';juz=Math.min(30,Math.max(1,Number(x.juz)||1));page=Math.min(count(juz),Math.max(1,Number(edition!=='original'?positionsForEdition()[juz]:x.page)||1));$('view').value=data.view||'fit';save();renderLibrary();renderReader();renderProgress();toast('Progress restored')}catch(e){toast('Restore failed: '+e.message)}finally{$('restoreInput').value=''}}
 for(const id of ['quarterJuz','replaceJuz'])for(const j of range(30)){const o=el('option','',`Juz ${j}`);o.value=j;$(id).append(o)}
-for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>close(b.dataset.close);for(const b of document.querySelectorAll('.mode'))b.onclick=()=>{mode=b.dataset.mode;for(const x of document.querySelectorAll('.mode'))x.classList.toggle('active',x===b);$('hint').textContent=mode==='mark'?'Tap the word or line to mark a mistake.':mode==='erase'?'Tap an existing mark to erase it.':'Choose Mark and tap the mistake. Use Erase to remove a mark.';renderMarks()};$('marks').onclick=newMark;$('saveMark').onclick=()=>{const m=data.marks.find(m=>m.id===currentMark);if(!m){markStatus('Mistake not found. Please mark it again.',true);return}storeMistakeNote(m);if(!save()){markStatus('Could not save. Your note is still here. Try again or download a backup.',true);return}renderMarks();renderLibrary();if($('listDialog').open)renderMistakeList();close('mistakeDialog');toast('Mistake saved')};$('deleteMark').onclick=()=>{removeMark(currentMark);close('mistakeDialog')};$('reviewMark').onclick=()=>{const m=data.marks.find(m=>m.id===currentMark);if(m){m.p=Math.max(1,Math.min(count(m.j),Number($('movePage').value)||1));storeMistakeNote(m);m.version=version(m.j);save();goto(m.j,m.p);close('mistakeDialog');toast('Mark reviewed')}};
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>close(b.dataset.close);for(const b of document.querySelectorAll('.mode'))b.onclick=()=>{mode=b.dataset.mode;for(const x of document.querySelectorAll('.mode'))x.classList.toggle('active',x===b);$('hint').textContent=mode==='mark'?'Tap the word or line to mark a mistake.':mode==='erase'?'Tap an existing mark to erase it.':'Choose Mark and tap the mistake. Use Erase to remove a mark.';renderMarks()};$('marks').onclick=newMark;$('saveMark').onclick=()=>{const m=data.marks.find(m=>m.id===currentMark);if(!m){markStatus('Mistake not found. Please mark it again.',true);return}if(!storeMistakeNote(m))return;if(!save()){markStatus('Could not save. Your note is still here. Try again or download a backup.',true);return}renderMarks();renderLibrary();if($('listDialog').open)renderMistakeList();close('mistakeDialog');toast('Mistake saved')};$('deleteMark').onclick=()=>{removeMark(currentMark);close('mistakeDialog')};$('reviewMark').onclick=()=>{const m=data.marks.find(m=>m.id===currentMark);if(m){if(!storeMistakeNote(m))return;m.p=Math.max(1,Math.min(count(m.j),Number($('movePage').value)||1));m.version=version(m.j);save();goto(m.j,m.p);close('mistakeDialog');toast('Mark reviewed')}};
 $('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1);$('pageNum').onchange=()=>goto(juz,$('pageNum').value);$('view').value=data.view||'fit';$('view').onchange=()=>{data.view=$('view').value;zoom=1;save();sizePage()};$('zoomIn').onclick=()=>{zoom=Math.min(5,zoom*1.25);sizePage()};$('zoomOut').onclick=()=>{zoom=Math.max(.5,zoom/1.25);sizePage()};$('focusRead').onclick=()=>{const on=$('reader').classList.toggle('focus-reading');$('focusRead').textContent=on?'Show tools':'Hide tools';$('focusRead').setAttribute('aria-pressed',String(on));requestAnimationFrame(sizePage)};$('full').onclick=()=>{toggleFull();setTimeout(fullscreenLabel,100)};document.addEventListener('fullscreenchange',()=>{if(nativeFull&&!document.fullscreenElement){nativeFull=false;$('reader').classList.remove('pseudo-full');document.body.style.overflow=''}fullscreenLabel()});window.addEventListener('resize',sizePage);if(window.ResizeObserver)new ResizeObserver(sizePage).observe($('stage'));
 $('libraryBtn').onclick=()=>{$('library').hidden=!$('library').hidden;requestAnimationFrame(sizePage)};$('hideLibrary').onclick=()=>{$('library').hidden=true;requestAnimationFrame(sizePage)};$('progressBtn').onclick=showProgress;$('backReading').onclick=showReader;$('mistakesBtn').onclick=()=>{renderMistakeList();modal('listDialog')};$('mistakeFilter').onchange=()=>{revisionScope=$('mistakeFilter').value;selectedMistake=null;renderMistakeList();renderMarks()};$('nextMistake').onclick=()=>stepMistake(1);$('undo').onclick=()=>{if(!undoAction)return toast('Nothing to undo');const a=undoAction;undoAction=null;if(a.type==='add')data.marks=data.marks.filter(m=>m.id!==a.id);if(a.type==='delete')data.marks.push(a.mark);if(a.type==='deleteJuz'){const ids=new Set(data.marks.map(m=>m.id));data.marks.push(...a.marks.filter(m=>!ids.has(m.id)));}if(a.type==='revision')data.revisions=data.revisions.filter(r=>r.id!==a.id);save();renderMarks();renderLibrary();renderProgress();if($('listDialog').open)renderMistakeList();toast('Last action undone')};
 $('finishJuz').onclick=()=>logRevision(juz,[1,2,3,4]);$('undoRevision').onclick=undoLastRevision;$('undoProgress').onclick=undoLastRevision;$('logQuarter').onclick=()=>openQuarter();$('quarterJuz').onchange=updateQuarter;$('quarterNumber').onchange=updateQuarter;$('recordQuarter').onclick=recordQuarter;$('undoQuarter').onclick=undoQuarter;$('readQuarter').onclick=()=>{const j=+$('quarterJuz').value,q=+$('quarterNumber').value;close('quarterDialog');goto(j,Math.floor((q-1)*count(j)/4)+1)};
