@@ -76,7 +76,7 @@ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #library,
 body:has(#reader.pseudo-full.focus-reading:not([hidden])) main{flex:1 1 0;min-height:0;width:100%;padding:0;gap:0}
 #reader.pseudo-full.focus-reading:not([hidden]){flex:1 1 0;width:100%;min-width:0;min-height:0;height:100%;padding:0;border:0}
 #reader.pseudo-full.focus-reading:not([hidden]) #stage{flex:1 1 0;min-height:0;width:100%;margin:0;padding:0;align-items:safe center}
-body:has(#reader.pseudo-full.focus-reading:not([hidden])) #recShowTools{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:4px 7px;border:0;border-left:1px solid #ffffff65;border-radius:5px;background:transparent;color:white;font-weight:700;font-size:12px;white-space:nowrap}
+body:has(#reader.pseudo-full.focus-reading:not([hidden])) #recShowTools{display:inline-flex;align-items:center;justify-content:center;min-height:36px;width:100%;min-width:0;padding:3px 1px;border:0;border-top:1px solid #ffffff65;border-radius:5px;background:transparent;color:white;font-weight:700;font-size:11px;white-space:normal;line-height:1.1}
 body:has(#reader.pseudo-full.focus-reading:not([hidden])) #recShowTools:hover{background:#ffffff25}
 </style></head><body>
 <header class="top"><button id="full" title="Fullscreen (F)">⛶ Full screen</button><button id="libraryBtn" title="Open all 30 Juz" aria-label="Juz library" aria-controls="library">☰ Juz list</button><nav><button id="progressBtn">▦ Progress</button><button id="mistakesBtn">Mistakes <b id="totalBadge">0</b></button></nav><button id="focusRead" aria-pressed="false">Hide tools</button></header>
@@ -96,22 +96,22 @@ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #recShowTools:hover{ba
 #recDock{position:fixed;right:6px;bottom:72px;z-index:90;width:max-content;max-width:calc(100% - 12px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;direction:ltr}
 #recDock[hidden]{display:none!important}
 #recDock button,#recPanel,#recBar{pointer-events:auto}
-#recBar{display:flex;align-items:center;gap:3px;max-width:100%;background:#17663e;color:white;border-radius:7px;padding:2px 3px;box-shadow:0 2px 8px #0005}
+#recBar{display:flex;flex-direction:column;align-items:stretch;gap:2px;box-sizing:border-box;width:52px;max-width:100%;max-height:calc(100dvh - 10px);overflow:auto;background:#17663e;color:white;border-radius:7px;padding:2px 3px;box-shadow:0 2px 8px #0005}
 #recBar:has(#recToggle.recording){background:#b42318}
 #recBar:has(#recToggle.paused){background:#a16207}
-#recToggle,#recDrag{border:0;border-radius:5px;min-height:40px;padding:4px 8px;background:transparent;color:white;font-size:13px;font-weight:700;line-height:1.15;box-shadow:none}
+#recToggle,#recDrag{border:0;border-radius:5px;min-height:38px;width:100%;min-width:0;padding:3px 1px;background:transparent;color:white;font-size:11px;font-weight:700;line-height:1.15;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
 #recToggle:hover,#recDrag:hover{background:#ffffff25;color:white}
-#recDrag{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;min-width:30px;padding:4px;font-size:19px}
+#recDrag{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;min-width:0;min-height:30px;padding:2px;font-size:19px}
 #recDrag:active{cursor:grabbing}
 #recBar:has(#recMini:not([hidden])) #recToggle{display:none}
-#recDock #recMini{display:flex;align-items:center;flex-wrap:wrap;gap:3px;min-width:0;max-width:100%;background:transparent;color:white;border:0;padding:0}
+#recDock #recMini{display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0;max-width:100%;background:transparent;color:white;border:0;padding:0}
 #recDock #recMini[hidden]{display:none}
-#recDock #recMini button,#recDock #recMini select{min-height:36px;padding:3px 6px;font-size:12px;border-radius:5px;margin:0}
-#recDock #recMiniTime{font-weight:700}
-#recDock #recPanel{position:absolute;width:var(--rec-panel-width,min(330px,calc(100vw - 12px)));max-width:none;max-height:var(--rec-panel-height,45dvh);left:var(--rec-panel-left,0px);bottom:calc(100% + 4px);top:auto}
-#recDock[data-panel-below] #recPanel{top:calc(100% + 4px);bottom:auto}#recPanel{width:min(330px,calc(100vw - 24px));max-height:45vh;overflow:auto;background:Canvas;color:CanvasText;border:1px solid #888;border-radius:12px;padding:10px;box-shadow:0 4px 20px #0004}#recPanel[hidden],#recMini[hidden]{display:none}#recMini{background:Canvas;color:CanvasText;border:1px solid #888;border-radius:8px;padding:3px;pointer-events:auto}#recPanel audio{width:100%;height:40px}#recMini [hidden],#recPanel [hidden]{display:none!important}#recMini select,#recPanel select{pointer-events:auto}#recMini{max-width:calc(100vw - 24px)}#recMiniRecording,#recMiniPlayback{display:flex;flex-wrap:wrap;align-items:center;gap:4px}#recMiniTime{font-size:12px;white-space:nowrap}#recList>div{border-top:1px solid #8885;padding:8px 0}#recPanel button{margin:3px}#recStatus{font-size:12px}
+#recDock #recMini button,#recDock #recMini select{box-sizing:border-box;width:100%;min-width:0;min-height:36px;padding:2px 1px;font-size:11px;border-radius:5px;margin:0;white-space:normal;overflow-wrap:anywhere;line-height:1.1}#recDock #recMini select{font-size:10px;padding:0}
+#recDock #recMiniTime{font-weight:700;font-size:10px;text-align:center;white-space:normal;overflow-wrap:anywhere}
+#recDock #recPanel{position:absolute;width:var(--rec-panel-width,min(330px,calc(100vw - 12px)));max-width:none;max-height:var(--rec-panel-height,45dvh);left:var(--rec-panel-left,0px);top:var(--rec-panel-top,0px);bottom:auto;box-sizing:border-box}
+#recPanel{width:min(330px,calc(100vw - 24px));max-height:45vh;overflow:auto;background:Canvas;color:CanvasText;border:1px solid #888;border-radius:12px;padding:10px;box-shadow:0 4px 20px #0004}#recPanel[hidden],#recMini[hidden]{display:none}#recMini{background:Canvas;color:CanvasText;border:1px solid #888;border-radius:8px;padding:3px;pointer-events:auto}#recPanel audio{width:100%;height:40px}#recMini [hidden],#recPanel [hidden]{display:none!important}#recMini select,#recPanel select{pointer-events:auto}#recMini{max-width:calc(100vw - 24px)}#recMiniRecording,#recMiniPlayback{display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0}#recMiniTime{font-size:12px;white-space:nowrap}#recList>div{border-top:1px solid #8885;padding:8px 0}#recPanel button{margin:3px}#recStatus{font-size:12px}
 </style><script>
-(()=>{const dock=document.createElement('div');dock.id='recDock';dock.innerHTML='<section id="recPanel" hidden aria-label="Recitation recorder"><div><strong>Recitation recordings</strong> <button id="recHide" aria-label="Minimise recorder">−</button></div><button id="recStart">● Start</button><button id="recRecordPause" disabled>Ⅱ Pause</button><button id="recStop" disabled>■ Stop &amp; save</button><p id="recStatus" role="status">Recordings stay on this device.</p><audio id="recAudio" controls hidden></audio><label id="recSpeedRow" hidden>Playback speed <select id="recSpeed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><div><button id="recMark" hidden>Mark mistake on Quran</button></div><label>Show <select id="recFilter"><option value="current">Current Juz</option><option value="all">All Juz</option></select></label><button id="recDeleteAll">Delete all recordings</button><div id="recList"></div></section><div id="recBar"><button id="recDrag" type="button" aria-label="Move recorder; use arrow keys or Home to reset" title="Drag to move recorder; Home resets position">⠿</button><div id="recMini" hidden><div id="recMiniRecording" hidden><span id="recMiniTime" role="status">0:00</span><button id="recMiniRecordPause">Ⅱ Pause</button><button id="recMiniRecordStop">■ Save</button></div><div id="recMiniPlayback" hidden><button id="recPause">Pause / resume</button><button id="recPlaybackStop">Stop</button><select id="recMiniSpeed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div><button id="recRestore">Restore</button></div><button id="recToggle" aria-label="Open recitation recorder" title="Open recitation recorder">🎙 Record</button><button id="recShowTools" type="button" title="Restore reading controls without leaving fullscreen">Show tools</button></div>';dock.hidden=true;document.body.append(dock);
+(()=>{const dock=document.createElement('div');dock.id='recDock';dock.innerHTML='<section id="recPanel" hidden aria-label="Recitation recorder"><div><strong>Recitation recordings</strong> <button id="recHide" aria-label="Minimise recorder">−</button></div><button id="recStart">● Start</button><button id="recRecordPause" disabled>Ⅱ Pause</button><button id="recStop" disabled>■ Stop &amp; save</button><p id="recStatus" role="status">Recordings stay on this device.</p><audio id="recAudio" controls hidden></audio><label id="recSpeedRow" hidden>Playback speed <select id="recSpeed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><div><button id="recMark" hidden>Mark mistake on Quran</button></div><label>Show <select id="recFilter"><option value="current">Current Juz</option><option value="all">All Juz</option></select></label><button id="recDeleteAll">Delete all recordings</button><div id="recList"></div></section><div id="recBar"><button id="recDrag" type="button" aria-label="Move recorder; use arrow keys or Home to reset" title="Drag to move recorder; Home resets position">⠿</button><div id="recMini" hidden><div id="recMiniRecording" hidden><span id="recMiniTime" role="status">0:00</span><button id="recMiniRecordPause">Ⅱ Pause</button><button id="recMiniRecordStop">■ Save</button></div><div id="recMiniPlayback" hidden><button id="recPause" aria-label="Pause or resume playback" title="Pause or resume playback">Ⅱ / ▶</button><button id="recPlaybackStop" aria-label="Stop playback">■ Stop</button><select id="recMiniSpeed" aria-label="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div><button id="recRestore" aria-label="Restore full recorder" title="Restore full recorder">Open</button></div><button id="recToggle" aria-label="Open recitation recorder" title="Open recitation recorder">🎙 Record</button><button id="recShowTools" type="button" title="Restore reading controls without leaving fullscreen">Show tools</button></div>';dock.hidden=true;document.body.append(dock);
  // Float above the entire app viewport, including the top controls and bottom navigation.
  const recReader=document.getElementById('reader'),recStage=document.getElementById('stage'),dragHandle=document.getElementById('recDrag'),recMain=document.querySelector('main'),recLibrary=document.getElementById('library');
  const recPositionKey='hifz-recorder-dock-position-v2',clamp01=n=>Math.min(1,Math.max(0,n));
@@ -134,13 +134,19 @@ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #recShowTools:hover{ba
    const x=recPosition?b.left+recPosition.x*dx:clamp(stage.right-5-w,b.left,b.left+dx);
    const y=recPosition?b.top+recPosition.y*dy:clamp(stage.bottom-5-h,b.top,b.top+dy);
    dock.style.right='auto';dock.style.bottom='auto';dock.style.left=x+'px';dock.style.top=y+'px';
-   // Opening the panel must never move the drag handle.
-   const above=Math.max(0,y-b.top-4),below=Math.max(0,b.bottom-y-h-4),openBelow=below>above;
-   const panelWidth=Math.min(330,width);
-   dock.toggleAttribute('data-panel-below',openBelow);
+   // Prefer opening beside the narrow strip without moving the drag handle.
+   const leftSpace=Math.max(0,x-b.left-4),rightSpace=Math.max(0,b.right-x-w-4);
+   const above=Math.max(0,y-b.top-4),below=Math.max(0,b.bottom-y-h-4);
+   const side=Math.max(leftSpace,rightSpace);
+   const beside=side>=Math.min(220,width);
+   const panelWidth=Math.min(330,beside?side:width);
+   const panelHeight=Math.max(0,Math.min(height*.85,beside?height:Math.max(above,below)));
+   const panelX=beside?(leftSpace>=rightSpace?x-4-panelWidth:x+w+4):clamp(x+w-panelWidth,b.left,b.right-panelWidth);
+   const panelY=beside?clamp(y,b.top,b.bottom-panelHeight):(below>above?y+h+4:y-4-panelHeight);
    dock.style.setProperty('--rec-panel-width',panelWidth+'px');
-   dock.style.setProperty('--rec-panel-left',(clamp(x+w-panelWidth,b.left,b.right-panelWidth)-x)+'px');
-   dock.style.setProperty('--rec-panel-height',Math.max(0,Math.min(height*.45,openBelow?below:above))+'px');
+   dock.style.setProperty('--rec-panel-left',(panelX-x)+'px');
+   dock.style.setProperty('--rec-panel-top',(panelY-y)+'px');
+   dock.style.setProperty('--rec-panel-height',panelHeight+'px');
  }
  function moveRecDock(x,y){
    const b=recBounds(),dx=b.right-b.left-dock.offsetWidth,dy=b.bottom-b.top-dock.offsetHeight;
