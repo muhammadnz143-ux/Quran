@@ -207,7 +207,7 @@ noteEditor.addEventListener('paste',e=>{e.preventDefault();document.execCommand(
 noteEditor.addEventListener('drop',e=>e.preventDefault());
 function loadMistakeNote(m){
  savedNoteSelection=null;
- verseInput.value=m.verseRef||'';
+ verseInput.value=m.verseRef??m.ayahRef??'';
  applyNoteSize(m.noteFontSize??24);
  if(m.noteRich?.text===(m.note||'')&&typeof m.noteRich.html==='string')noteEditor.innerHTML=safeNoteMarkup(m.noteRich.html);
  else noteEditor.textContent=m.note||'';
@@ -228,7 +228,50 @@ function mistakeNotePreview(m){
  return preview;
 }
 
-function openMark(m){markStatus();selectedMistake=m.id;currentMark=m.id;updateRevisionNav();$('mistakeLocation').textContent=`Juz ${m.j} · Page ${m.p}${stale(m)?' · Position needs review':''}`;loadMistakeNote(m);$('reviewActions').hidden=!stale(m);$('movePage').max=count(m.j);$('movePage').value=Math.min(m.p,count(m.j));modal('mistakeDialog')}
+// The note stays in the top layer, but its header can be dragged over the Quran.
+const floatingMarkDialog=$('mistakeDialog');
+const markDragHandle=$('markDragHandle');
+let markDrag=null;
+function markViewport(){
+ const v=window.visualViewport;
+ return {left:v?.offsetLeft||0,top:v?.offsetTop||0,width:v?.width||innerWidth,height:v?.height||innerHeight};
+}
+function moveMarkDialog(x,y){
+ const v=markViewport(),r=floatingMarkDialog.getBoundingClientRect(),pad=6;
+ const minX=v.left+pad,minY=v.top+pad;
+ const maxX=Math.max(minX,v.left+v.width-r.width-pad);
+ const maxY=Math.max(minY,v.top+v.height-r.height-pad);
+ floatingMarkDialog.style.left=Math.max(minX,Math.min(x,maxX))+'px';
+ floatingMarkDialog.style.top=Math.max(minY,Math.min(y,maxY))+'px';
+ floatingMarkDialog.style.right='auto';floatingMarkDialog.style.bottom='auto';floatingMarkDialog.style.margin='0';
+}
+function resetMarkDialog(){
+ for(const key of ['left','top','right','bottom','margin'])floatingMarkDialog.style.removeProperty(key);
+}
+function clampMarkDialog(){
+ if(floatingMarkDialog.open&&floatingMarkDialog.style.left){const r=floatingMarkDialog.getBoundingClientRect();moveMarkDialog(r.left,r.top);}
+}
+const markHeading=floatingMarkDialog.querySelector('.heading');
+markHeading.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary||e.button!==0||e.target.closest('[data-close]'))return;
+ const r=floatingMarkDialog.getBoundingClientRect();
+ markDrag={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top};
+ markHeading.setPointerCapture(e.pointerId);e.preventDefault();
+});
+markHeading.addEventListener('pointermove',e=>{if(markDrag?.id===e.pointerId)moveMarkDialog(e.clientX-markDrag.x,e.clientY-markDrag.y);});
+for(const name of ['pointerup','pointercancel','lostpointercapture'])markHeading.addEventListener(name,e=>{if(markDrag?.id===e.pointerId)markDrag=null;});
+markDragHandle.addEventListener('keydown',e=>{
+ const dx=e.key==='ArrowLeft'?-16:e.key==='ArrowRight'?16:0,dy=e.key==='ArrowUp'?-16:e.key==='ArrowDown'?16:0;
+ if(e.key==='Home'){e.preventDefault();resetMarkDialog();return;}
+ if(dx||dy){e.preventDefault();const r=floatingMarkDialog.getBoundingClientRect();moveMarkDialog(r.left+dx,r.top+dy);}
+});
+floatingMarkDialog.addEventListener('close',()=>{markDrag=null;});
+window.addEventListener('resize',clampMarkDialog);
+window.visualViewport?.addEventListener('resize',clampMarkDialog);
+window.visualViewport?.addEventListener('scroll',clampMarkDialog);
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(clampMarkDialog).observe(floatingMarkDialog);
+
+function openMark(m){markStatus();selectedMistake=m.id;currentMark=m.id;updateRevisionNav();$('mistakeLocation').textContent=`Juz ${m.j} · Page ${m.p}${stale(m)?' · Position needs review':''}`;loadMistakeNote(m);$('reviewActions').hidden=!stale(m);$('movePage').max=count(m.j);$('movePage').value=Math.min(m.p,count(m.j));modal('mistakeDialog');clampMarkDialog()}
 let revisionScope='all', selectedMistake=null;
 const prevMistake=button('← Previous mistake',()=>stepMistake(-1)), revisionStatus=el('span','',''), noteButton=button('View / edit note',()=>{const m=data.marks.find(m=>m.id===selectedMistake);if(m)openMark(m)}), listButton=button('Mistake list',()=>{renderMistakeList();modal('listDialog')});
 $('nextMistake').before(prevMistake);$('nextMistake').after(revisionStatus,noteButton,listButton);
