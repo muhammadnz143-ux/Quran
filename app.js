@@ -29,7 +29,7 @@ function count(j=juz){if(edition==='alahazrat')return alaNames(j).length;if(edit
 function el(tag,cls,txt){const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x}function button(txt,fn,cls){const b=el('button',cls,txt);b.onclick=fn;return b}function modal(id){const d=$(id);if(!d.open)d.showModal()}function close(id){if($(id).open)$(id).close()}
 function showReader(){ $('progress').hidden=true;$('reader').hidden=false;renderReaderTasks();requestAnimationFrame(sizePage)}function goto(j,p,record=true,mistakeId=null){selectedMistake=mistakeId;j=Math.min(30,Math.max(1,Number(j)||1));if(j!==juz){positionsForEdition()[juz]=page;resetPageChecks(juz,j);$('trackStatus').textContent='';}juz=j;page=Math.max(1,Math.min(count(juz),Number(p)||1));positionsForEdition()[juz]=page;showReader();if(record)dateActivity();else save();renderReader();renderLibrary()}
 function renderLibrary(){const root=$('juzList');root.replaceChildren();for(const j of range(30)){const r=el('div','juz-row'),b=button('',()=>{goto(j,positionsForEdition()[j]||1);if(innerWidth<=800)$('library').hidden=true},'juz-main'+(j===juz?' selected':''));b.append(el('span','juz-number',j));const text=el('span');text.append(el('b','',`Juz ${j}`),el('small','',`${count(j)} pages · ${data.marks.filter(m=>markInEdition(m)&&m.j===j).length} marks${edition==='original'&&replacements[j]?' · custom':''}`));b.append(text);const rep=button('↻',()=>openReplace(j),'replace-icon');rep.title=`Replace Juz ${j} images`;rep.setAttribute('aria-label',rep.title);const done=button('✓',()=>logRevision(j,[1,2,3,4]),'juz-done');done.title=`Log a whole Juz ${j} revision`;done.setAttribute('aria-label',done.title);r.append(b,done);if(edition==='original')r.append(rep);root.append(r)}}
-// Landscape: the current reading location is the right page; the following page is on the left.
+// Landscape: keep the selected reading location and marks intact, but place it on its printed side.
 const landscapeQuery=matchMedia('(orientation: landscape)');
 let spreadLocation=null,spreadKey='',spreadURL=null;
 function adjacentPage(location,dir){
@@ -38,9 +38,25 @@ function adjacentPage(location,dir){
  for(let k=j+dir;k>=1&&k<=30;k+=dir)if(count(k))return {j:k,p:dir>0?1:count(k)};
  return null;
 }
-function spreadNext(){return landscapeQuery.matches?adjacentPage({j:juz,p:page},1):null;}
+function spreadPair(location){
+ const {j,p}=location,n=count(j);
+ const previous=adjacentPage(location,-1),following=adjacentPage(location,1);
+ // Juz boundaries are book spreads: last page on the right, next Juz page 1 on the left.
+ // Juz 1 has no preceding scan; align its opening so its final page is on the right.
+ const primaryOnLeft=j===1?(n%2===1?p%2===0:p%2===1):p%2===1;
+ const left=p===n&&following&&following.j!==j&&p!==1?false:primaryOnLeft;
+ return {partner:left?previous:following,primaryOnLeft:left};
+}
+function turnTarget(location,dir){
+ if(!landscapeQuery.matches)return adjacentPage(location,dir);
+ const {partner,primaryOnLeft}=spreadPair(location);
+ const edge=partner&&((dir>0&&!primaryOnLeft)||(dir<0&&primaryOnLeft))?partner:location;
+ return adjacentPage(edge,dir);
+}
 function syncSpread(){
- const loc=spreadNext(),wrap=$('pageWrap2'),img=$('pageImg2');
+ const current={j:juz,p:page},pair=landscapeQuery.matches?spreadPair(current):null;
+ const loc=pair?.partner||null,wrap=$('pageWrap2'),img=$('pageImg2');
+ $('stage').classList.toggle('primary-on-left',!!loc&&pair.primaryOnLeft);
  const key=loc?edition+':'+loc.j+':'+loc.p+':'+version(loc.j):'';
  $('stage').classList.toggle('two-page-spread',!!loc);
  if(key!==spreadKey){
@@ -61,9 +77,9 @@ function syncSpread(){
   }
   renderMarks();
  }
- $('next').disabled=loc?!adjacentPage(loc,1):!adjacentPage({j:juz,p:page},1);
- $('prev').disabled=!adjacentPage({j:juz,p:page},-1);
- $('pageNum').title=loc?'Right page; left page: Juz '+loc.j+' · '+loc.p:'Page number';
+ $('next').disabled=!turnTarget(current,1);
+ $('prev').disabled=!turnTarget(current,-1);
+ $('pageNum').title=loc?(pair.primaryOnLeft?'Left page; right page: Juz ':'Right page; left page: Juz ')+loc.j+' · '+loc.p:'Page number';
 }
 function renderReader(){const id=++loadId;$('readerTitle').textContent=`Juz ${juz}`;$('pageNum').value=page;$('pageNum').max=count();$('pageCount').textContent=count();$('prev').disabled=juz===1&&page===1;$('next').disabled=juz===30&&page===count();const img=$('pageImg'),file=edition==='alahazrat'?alahazrat?.juz[juz]?.[page-1]:edition==='hafizi'?hafizi.files[hafiziRange(juz)[0]+page-2]:replacements[juz]?.files[page-1];$('imageError').hidden=true;const old=currentURL;currentURL=null;let src;if(file){currentURL=URL.createObjectURL(file.blob);src=currentURL}else if(edition==='alahazrat')src=ALA_SOURCE+juz+'/'+alaNames(juz)[page-1];else src=`quran/${juz}/${encodeURIComponent(ORIGINAL[juz][page-1])}`;$('filename').textContent=`Juz_${juz}_page_${String(page).padStart(2,'0')} · ${file?.name||(edition==='alahazrat'?alaNames(juz)[page-1]:ORIGINAL[juz][page-1])||''}`;img.onload=()=>{if(id!==loadId)return;img.hidden=false;sizePage();renderMarks()};img.onerror=()=>{if(id!==loadId)return;img.hidden=true;$('imageError').hidden=false};img.src=src;if(old)URL.revokeObjectURL(old);$('stage').scrollTop=0;$('stage').scrollLeft=0;syncSpread();sizePage();renderMarks();updateCounts();renderQuickTrack()}
 function sizePage(){
@@ -307,13 +323,8 @@ async function exportCurrentJuzMistakes(){
  finally{exportButton.disabled=false;}
 }
 function turn(delta){
- const start={j:juz,p:page},first=adjacentPage(start,delta);if(!first)return;
- if(landscapeQuery.matches){
-  const second=adjacentPage(first,delta);
-  if(delta>0&&!second)return; // The last page is already visible on the left.
-  const target=second||first;goto(target.j,target.p);return;
- }
- goto(first.j,first.p);
+ const target=turnTarget({j:juz,p:page},delta);
+ if(target)goto(target.j,target.p);
 }
 let nativeFull=false;function exitReaderFull(){const r=$('reader');r.classList.remove('pseudo-full');document.body.style.overflow='';nativeFull=false;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});fullscreenLabel()}
 function toggleFull(){const r=$('reader');if(document.fullscreenElement||r.classList.contains('pseudo-full')){exitReaderFull();return}r.classList.add('pseudo-full');document.body.style.overflow='hidden';fullscreenLabel();// Mobile browsers own the native fullscreen exit toast; avoid requesting it on touch devices.
