@@ -156,8 +156,9 @@ noteTools.append(sizeReadout);
 const noteCSS=el('style');
 noteCSS.textContent='.mistake-note-label{font-weight:700;margin:8px 0 4px}.mistake-note-tools{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}.mistake-note-tools button{min-height:40px;padding:5px 10px;font-size:15px;font-weight:700;border:1px solid #94a3b8;background:white;color:black;border-radius:7px}.mistake-note-tools button:focus-visible,.mistake-rich-note:focus-visible{outline:2px solid #2563eb;outline-offset:2px}.mistake-rich-note,.mistake-note-preview{font-family:"Noto Naskh Arabic","Noto Sans Arabic","Traditional Arabic",Arial,sans-serif;font-size:24px!important;font-weight:700;line-height:1.8;color:#000;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;unicode-bidi:plaintext}.mistake-rich-note{min-height:130px;max-height:32dvh;overflow:auto;border:1px solid #94a3b8;border-radius:9px;padding:10px;caret-color:#000}.mistake-rich-note:empty:before{content:attr(data-placeholder);color:#64748b;font-size:15px;font-weight:400;pointer-events:none}.mistake-note-preview{display:block;margin:4px 0;padding:4px 6px;border-radius:5px;font-size:22px!important}.mistake-note-preview span{font:inherit}';
 document.head.append(noteCSS);
-const notePalette={'black':'#000000','#000':'#000000','#000000':'#000000','rgb(0,0,0)':'#000000','red':'#b91c1c','#b91c1c':'#b91c1c','rgb(185,28,28)':'#b91c1c','green':'#15803d','#15803d':'#15803d','rgb(21,128,61)':'#15803d'};
-const noteYellow='#ffff00';
+const notePalette={'black':'#000000','#000':'#000000','#000000':'#000000','rgb(0,0,0)':'#000000','red':'#b91c1c','#b91c1c':'#b91c1c','rgb(185,28,28)':'#b91c1c','green':'#166534','#15803d':'#166534','rgb(21,128,61)':'#166534','#166534':'#166534','rgb(22,101,52)':'#166534','purple':'#6b21a8','#6b21a8':'#6b21a8','rgb(107,33,168)':'#6b21a8'};
+const noteYellow='#ffff00',noteGreen='#c8f7c5',noteBlue='#cce8ff';
+const noteHighlights={'yellow':noteYellow,'#ffff00':noteYellow,'rgb(255,255,0)':noteYellow,'#c8f7c5':noteGreen,'rgb(200,247,197)':noteGreen,'#cce8ff':noteBlue,'rgb(204,232,255)':noteBlue};
 function safeNoteMarkup(source){
  const input=document.createElement('template');input.innerHTML=String(source||'');
  const output=document.createElement('div');
@@ -169,8 +170,9 @@ function safeNoteMarkup(source){
   const out=el(tag==='div'||tag==='p'?'div':'span');
   const colour=String(node.style?.color||node.getAttribute('color')||'').toLowerCase().replace(/\s/g,'');
   const bg=String(node.style?.backgroundColor||'').toLowerCase().replace(/\s/g,'');
-  if(notePalette[colour])out.style.color=notePalette[colour];
-  if(['yellow','#ffff00','rgb(255,255,0)'].includes(bg)||tag==='mark')out.style.backgroundColor=noteYellow;
+  if(Object.prototype.hasOwnProperty.call(notePalette,colour))out.style.color=notePalette[colour];
+  if(Object.prototype.hasOwnProperty.call(noteHighlights,bg))out.style.backgroundColor=noteHighlights[bg];
+  else if(tag==='mark')out.style.backgroundColor=noteYellow;
   if(['transparent','rgba(0,0,0,0)','#ffffff','rgb(255,255,255)','white'].includes(bg))out.style.backgroundColor='transparent';
   for(const child of node.childNodes)walk(child,out);
   if(out.tagName==='SPAN'&&!out.getAttribute('style'))parent.append(...out.childNodes);else parent.append(out);
@@ -196,9 +198,12 @@ function noteCommand(command,value){
 for(const [label,command,value,style,description] of [
  ['Black','foreColor','#000000','color:#000','Black text (default)'],
  ['Red','foreColor','#b91c1c','color:#b91c1c','Red text'],
- ['Green','foreColor','#15803d','color:#15803d','Green text'],
- ['Highlight','hiliteColor',noteYellow,'background:#ffff00;color:#000','Yellow highlight'],
- ['Clear highlight','hiliteColor','transparent','color:#000','Remove yellow highlight']
+ ['Green','foreColor','#166534','color:#166534','Dark green text'],
+ ['Purple','foreColor','#6b21a8','color:#6b21a8','Deep purple text'],
+ ['Yellow','hiliteColor',noteYellow,'background:'+noteYellow+';color:#000','Yellow highlight'],
+ ['Light green','hiliteColor',noteGreen,'background:'+noteGreen+';color:#000','Light green highlight'],
+ ['Light blue','hiliteColor',noteBlue,'background:'+noteBlue+';color:#000','Light blue highlight'],
+ ['Clear highlight','hiliteColor','transparent','color:#000','Remove highlight']
 ]){
  const b=button(label,()=>noteCommand(command,value));b.type='button';b.style.cssText=style;b.title=description;b.setAttribute('aria-label',description);
  b.addEventListener('pointerdown',e=>{rememberNoteSelection();e.preventDefault();});noteTools.append(b);
