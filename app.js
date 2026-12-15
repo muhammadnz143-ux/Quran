@@ -29,11 +29,84 @@ function count(j=juz){if(edition==='alahazrat')return alaNames(j).length;if(edit
 function el(tag,cls,txt){const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x}function button(txt,fn,cls){const b=el('button',cls,txt);b.onclick=fn;return b}function modal(id){const d=$(id);if(!d.open)d.showModal()}function close(id){if($(id).open)$(id).close()}
 function showReader(){ $('progress').hidden=true;$('reader').hidden=false;renderReaderTasks();requestAnimationFrame(sizePage)}function goto(j,p,record=true,mistakeId=null){selectedMistake=mistakeId;j=Math.min(30,Math.max(1,Number(j)||1));if(j!==juz){positionsForEdition()[juz]=page;resetPageChecks(juz,j);$('trackStatus').textContent='';}juz=j;page=Math.max(1,Math.min(count(juz),Number(p)||1));positionsForEdition()[juz]=page;showReader();if(record)dateActivity();else save();renderReader();renderLibrary()}
 function renderLibrary(){const root=$('juzList');root.replaceChildren();for(const j of range(30)){const r=el('div','juz-row'),b=button('',()=>{goto(j,positionsForEdition()[j]||1);if(innerWidth<=800)$('library').hidden=true},'juz-main'+(j===juz?' selected':''));b.append(el('span','juz-number',j));const text=el('span');text.append(el('b','',`Juz ${j}`),el('small','',`${count(j)} pages · ${data.marks.filter(m=>markInEdition(m)&&m.j===j).length} marks${edition==='original'&&replacements[j]?' · custom':''}`));b.append(text);const rep=button('↻',()=>openReplace(j),'replace-icon');rep.title=`Replace Juz ${j} images`;rep.setAttribute('aria-label',rep.title);const done=button('✓',()=>logRevision(j,[1,2,3,4]),'juz-done');done.title=`Log a whole Juz ${j} revision`;done.setAttribute('aria-label',done.title);r.append(b,done);if(edition==='original')r.append(rep);root.append(r)}}
-function renderReader(){const id=++loadId;$('readerTitle').textContent=`Juz ${juz}`;$('pageNum').value=page;$('pageNum').max=count();$('pageCount').textContent=count();$('prev').disabled=juz===1&&page===1;$('next').disabled=juz===30&&page===count();const img=$('pageImg'),file=edition==='alahazrat'?alahazrat?.juz[juz]?.[page-1]:edition==='hafizi'?hafizi.files[hafiziRange(juz)[0]+page-2]:replacements[juz]?.files[page-1];$('imageError').hidden=true;const old=currentURL;currentURL=null;let src;if(file){currentURL=URL.createObjectURL(file.blob);src=currentURL}else if(edition==='alahazrat')src=ALA_SOURCE+juz+'/'+alaNames(juz)[page-1];else src=`quran/${juz}/${encodeURIComponent(ORIGINAL[juz][page-1])}`;$('filename').textContent=`Juz_${juz}_page_${String(page).padStart(2,'0')} · ${file?.name||(edition==='alahazrat'?alaNames(juz)[page-1]:ORIGINAL[juz][page-1])||''}`;img.onload=()=>{if(id!==loadId)return;img.hidden=false;sizePage();renderMarks()};img.onerror=()=>{if(id!==loadId)return;img.hidden=true;$('imageError').hidden=false};img.src=src;if(old)URL.revokeObjectURL(old);$('stage').scrollTop=0;$('stage').scrollLeft=0;renderMarks();updateCounts();renderQuickTrack()}
-function sizePage(){const img=$('pageImg'),stage=$('stage');if(!img.naturalWidth||!stage.clientWidth)return;const w=Math.max(60,stage.clientWidth-4),h=Math.max(60,stage.clientHeight-4),ratio=img.naturalWidth/img.naturalHeight;const reader=$('reader'),focused=reader.classList.contains('focus-reading'),clean=focused&&(reader.classList.contains('pseudo-full')||!!document.fullscreenElement);let base=clean?Math.min(w,h*ratio):focused?Math.max(w,h*ratio):data.view==='width'?w:data.view==='actual'?img.naturalWidth:Math.min(w,h*ratio);$('pageWrap').style.width=`${Math.round(base*zoom)}px`;syncSwipeTouchAction()}
+// Landscape: the current reading location is the right page; the following page is on the left.
+const landscapeQuery=matchMedia('(orientation: landscape)');
+let spreadLocation=null,spreadKey='',spreadURL=null;
+function adjacentPage(location,dir){
+ const j=location.j,p=location.p;
+ if(p+dir>=1&&p+dir<=count(j))return {j,p:p+dir};
+ for(let k=j+dir;k>=1&&k<=30;k+=dir)if(count(k))return {j:k,p:dir>0?1:count(k)};
+ return null;
+}
+function spreadNext(){return landscapeQuery.matches?adjacentPage({j:juz,p:page},1):null;}
+function syncSpread(){
+ const loc=spreadNext(),wrap=$('pageWrap2'),img=$('pageImg2');
+ const key=loc?edition+':'+loc.j+':'+loc.p+':'+version(loc.j):'';
+ $('stage').classList.toggle('two-page-spread',!!loc);
+ if(key!==spreadKey){
+  spreadKey=key;spreadLocation=loc;
+  if(spreadURL){URL.revokeObjectURL(spreadURL);spreadURL=null;}
+  img.onload=null;img.onerror=null;img.removeAttribute('src');
+  wrap.hidden=!loc;wrap.classList.remove('spread-error');
+  if(loc){
+   const {j,p}=loc,file=edition==='alahazrat'?alahazrat?.juz[j]?.[p-1]:edition==='hafizi'?hafizi?.files[hafiziRange(j)[0]+p-2]:replacements[j]?.files[p-1];
+   let src;
+   if(file){spreadURL=URL.createObjectURL(file.blob);src=spreadURL;}
+   else if(edition==='alahazrat')src=ALA_SOURCE+j+'/'+alaNames(j)[p-1];
+   else src='quran/'+j+'/'+encodeURIComponent(ORIGINAL[j][p-1]);
+   img.alt='Quran Juz '+j+' page '+p;
+   img.onload=()=>{if(spreadKey===key){wrap.classList.remove('spread-error');sizePage();}};
+   img.onerror=()=>{if(spreadKey===key){wrap.classList.add('spread-error');sizePage();}};
+   img.src=src;
+  }
+  renderMarks();
+ }
+ $('next').disabled=loc?!adjacentPage(loc,1):!adjacentPage({j:juz,p:page},1);
+ $('prev').disabled=!adjacentPage({j:juz,p:page},-1);
+ $('pageNum').title=loc?'Right page; left page: Juz '+loc.j+' · '+loc.p:'Page number';
+}
+function renderReader(){const id=++loadId;$('readerTitle').textContent=`Juz ${juz}`;$('pageNum').value=page;$('pageNum').max=count();$('pageCount').textContent=count();$('prev').disabled=juz===1&&page===1;$('next').disabled=juz===30&&page===count();const img=$('pageImg'),file=edition==='alahazrat'?alahazrat?.juz[juz]?.[page-1]:edition==='hafizi'?hafizi.files[hafiziRange(juz)[0]+page-2]:replacements[juz]?.files[page-1];$('imageError').hidden=true;const old=currentURL;currentURL=null;let src;if(file){currentURL=URL.createObjectURL(file.blob);src=currentURL}else if(edition==='alahazrat')src=ALA_SOURCE+juz+'/'+alaNames(juz)[page-1];else src=`quran/${juz}/${encodeURIComponent(ORIGINAL[juz][page-1])}`;$('filename').textContent=`Juz_${juz}_page_${String(page).padStart(2,'0')} · ${file?.name||(edition==='alahazrat'?alaNames(juz)[page-1]:ORIGINAL[juz][page-1])||''}`;img.onload=()=>{if(id!==loadId)return;img.hidden=false;sizePage();renderMarks()};img.onerror=()=>{if(id!==loadId)return;img.hidden=true;$('imageError').hidden=false};img.src=src;if(old)URL.revokeObjectURL(old);$('stage').scrollTop=0;$('stage').scrollLeft=0;syncSpread();sizePage();renderMarks();updateCounts();renderQuickTrack()}
+function sizePage(){
+ syncSpread();
+ const img=$('pageImg'),stage=$('stage');if(!img.naturalWidth||!stage.clientWidth)return;
+ const w=Math.max(60,stage.clientWidth-4),h=Math.max(60,stage.clientHeight-4),ratio=img.naturalWidth/img.naturalHeight;
+ const reader=$('reader'),focused=reader.classList.contains('focus-reading'),clean=focused&&(reader.classList.contains('pseudo-full')||!!document.fullscreenElement);
+ if(spreadLocation){
+  const other=$('pageImg2'),r2=other.naturalWidth&&other.naturalHeight?other.naturalWidth/other.naturalHeight:ratio;
+  const baseHeight=clean||data.view==='fit'||focused?Math.min(h,(w-4)/(ratio+r2)):data.view==='width'?(w-4)/(ratio+r2):img.naturalHeight;
+  $('pageWrap').style.width=Math.round(baseHeight*ratio*zoom)+'px';
+  $('pageWrap2').style.width=Math.round(baseHeight*r2*zoom)+'px';
+  $('pageWrap2').style.minHeight=Math.round(baseHeight*zoom)+'px';
+ }else{
+  const base=clean?Math.min(w,h*ratio):focused?Math.max(w,h*ratio):data.view==='width'?w:data.view==='actual'?img.naturalWidth:Math.min(w,h*ratio);
+  $('pageWrap').style.width=Math.round(base*zoom)+'px';
+ }
+ syncSwipeTouchAction();
+}
 function updateCounts(){const all=data.marks.filter(markInEdition).length,j=data.marks.filter(m=>markInEdition(m)&&m.j===juz).length;$('totalBadge').textContent=all;$('juzMistakes').textContent=`${j} mistakes`;$('pageMistakes').textContent=`${currentMarks().length} mistakes`;$('progressMistakes').textContent=`Total mistakes: ${all}`;$('reviewHint').hidden=!data.marks.some(m=>markInEdition(m)&&m.j===juz&&stale(m))}
-function renderMarks(){const root=$('marks');root.replaceChildren();root.classList.toggle('interactive',mode!=='read');for(const m of currentMarks()){const b=button('',e=>{e.stopPropagation();if(mode==='erase'){removeMark(m.id);return}openMark(m)},'mark'+(stale(m)?' stale':''));b.style.left=m.x+'%';b.style.top=m.y+'%';b.title=m.note||'Mistake';b.setAttribute('aria-label',`${stale(m)?'Needs review: ':''}${m.note||'Mistake'}`);if(m.id===selectedMistake){b.style.outline='4px solid #ffb000';b.style.boxShadow='0 0 0 9px rgba(255,190,0,.45)';b.style.zIndex='5';b.dataset.revisionSelected='true'}root.append(b)}updateCounts();updateRevisionNav();const selected=root.querySelector('[data-revision-selected]');if(selected)requestAnimationFrame(()=>{if(selected.isConnected)selected.scrollIntoView({block:'nearest',inline:'nearest'})})}
-function newMark(e){if(mode!=='mark'||e.target!==$('marks'))return;const r=$('marks').getBoundingClientRect();if(!r.width||!r.height)return;const m={id:globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random(),j:juz,p:page,edition,x:100*(e.clientX-r.left)/r.width,y:100*(e.clientY-r.top)/r.height,note:'',version:version(juz),time:new Date().toISOString()};data.marks.push(m);undoAction={type:'add',id:m.id};const saved=save();renderMarks();renderLibrary();openMark(m);markStatus(saved?'Mistake saved. Add a note if you wish.':'Not saved to this browser. Try Save again or download a backup.',!saved)}
+function renderMarks(){
+ const roots=[[$('marks'),{j:juz,p:page}],[$('marks2'),spreadLocation]];
+ for(const [root,loc] of roots){
+  root.replaceChildren();root.classList.toggle('interactive',mode!=='read');
+  if(!loc)continue;
+  for(const m of data.marks.filter(m=>markInEdition(m)&&m.j===loc.j&&m.p===loc.p)){
+   const b=button('',e=>{e.stopPropagation();if(mode==='erase'){removeMark(m.id);return}openMark(m)},'mark'+(stale(m)?' stale':''));
+   b.style.left=m.x+'%';b.style.top=m.y+'%';b.title=m.note||'Mistake';b.setAttribute('aria-label', (stale(m)?'Needs review: ':'')+(m.note||'Mistake'));
+   if(m.id===selectedMistake){b.style.outline='4px solid #ffb000';b.style.boxShadow='0 0 0 9px rgba(255,190,0,.45)';b.style.zIndex='5';b.dataset.revisionSelected='true'}
+   root.append(b);
+  }
+ }
+ updateCounts();updateRevisionNav();
+ const selected=$('stage').querySelector('[data-revision-selected]');
+ if(selected&&!spreadLocation)requestAnimationFrame(()=>{if(selected.isConnected)selected.scrollIntoView({block:'nearest',inline:'nearest'})});
+}
+function newMark(e){
+ const root=e.currentTarget,loc=root===$('marks2')?spreadLocation:{j:juz,p:page};
+ if(mode!=='mark'||e.target!==root||!loc)return;
+ const r=root.getBoundingClientRect();if(!r.width||!r.height)return;
+ const m={id:globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random(),j:loc.j,p:loc.p,edition,x:100*(e.clientX-r.left)/r.width,y:100*(e.clientY-r.top)/r.height,note:'',version:version(loc.j),time:new Date().toISOString()};
+ data.marks.push(m);undoAction={type:'add',id:m.id};const saved=save();renderMarks();renderLibrary();openMark(m);markStatus(saved?'Mistake saved. Add a note if you wish.':'Not saved to this browser. Try Save again or download a backup.',!saved);
+}
 function removeMark(id){const m=data.marks.find(x=>x.id===id);if(!m)return;data.marks=data.marks.filter(x=>x.id!==id);undoAction={type:'delete',mark:m};save();renderMarks();renderLibrary();if($('listDialog').open)renderMistakeList();toast('Mistake removed. Undo is available.')}
 function markStatus(message='',error=false){const status=$('markSaveStatus');status.textContent=message;status.classList.toggle('warning',error);status.hidden=!message}
 
@@ -146,7 +219,7 @@ $('nextMistake').before(prevMistake);$('nextMistake').after(revisionStatus,noteB
 function revisionList(scope=revisionScope){return data.marks.filter(m=>markInEdition(m)&&(scope==='all'||(scope==='review'&&stale(m))||Number(scope)===m.j)).sort((a,b)=>a.j-b.j||a.p-b.p||a.y-b.y||b.x-a.x)}
 // Reader arrows always traverse the current edition in Quran order; list filters affect only the list.
 function activeMistakeIndex(ms){
- return ms.findIndex(m=>m.id===selectedMistake&&m.j===juz&&Math.min(m.p,count(m.j))===page);
+ return ms.findIndex(m=>m.id===selectedMistake&&((m.j===juz&&Math.min(m.p,count(m.j))===page)||(spreadLocation&&m.j===spreadLocation.j&&Math.min(m.p,count(m.j))===spreadLocation.p)));
 }
 function mistakeTarget(ms,dir,currentJuz,index){
  if(index>=0)return ms[index+dir]||null;
@@ -161,8 +234,8 @@ function updateRevisionNav(){
  prevMistake.disabled=!mistakeTarget(ms,-1,juz,i);
  $('nextMistake').disabled=!mistakeTarget(ms,1,juz,i);
  noteButton.disabled=i<0;
- const own=ms.filter(m=>m.j===juz);
- revisionStatus.textContent='Juz '+juz+' · '+(i>=0?'Mistake '+(own.findIndex(m=>m.id===selectedMistake)+1)+' of '+own.length:own.length+' mistakes');
+ const activeJuz=i>=0?ms[i].j:juz,own=ms.filter(m=>m.j===activeJuz);
+ revisionStatus.textContent='Juz '+activeJuz+' · '+(i>=0?'Mistake '+(own.findIndex(m=>m.id===selectedMistake)+1)+' of '+own.length:own.length+' mistakes');
 }
 function focusMistake(m){
  if(innerWidth<=800)$('library').hidden=true;
@@ -233,7 +306,15 @@ async function exportCurrentJuzMistakes(){
  }catch(e){exportStatus.textContent='Export could not retrieve Quran verses. Check your internet connection and try again. No incomplete file was downloaded.';}
  finally{exportButton.disabled=false;}
 }
-function turn(delta){if(page+delta>=1&&page+delta<=count())goto(juz,page+delta);else if(delta>0&&juz<30)goto(juz+1,1);else if(delta<0&&juz>1)goto(juz-1,count(juz-1))}
+function turn(delta){
+ const start={j:juz,p:page},first=adjacentPage(start,delta);if(!first)return;
+ if(landscapeQuery.matches){
+  const second=adjacentPage(first,delta);
+  if(delta>0&&!second)return; // The last page is already visible on the left.
+  const target=second||first;goto(target.j,target.p);return;
+ }
+ goto(first.j,first.p);
+}
 let nativeFull=false;function exitReaderFull(){const r=$('reader');r.classList.remove('pseudo-full');document.body.style.overflow='';nativeFull=false;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});fullscreenLabel()}
 function toggleFull(){const r=$('reader');if(document.fullscreenElement||r.classList.contains('pseudo-full')){exitReaderFull();return}r.classList.add('pseudo-full');document.body.style.overflow='hidden';fullscreenLabel();// Mobile browsers own the native fullscreen exit toast; avoid requesting it on touch devices.
  const root=document.documentElement;const touchDevice=matchMedia('(any-pointer: coarse)').matches||navigator.maxTouchPoints>0||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -337,8 +418,8 @@ async function importAll(file){if(!file||edition!=='original')return;let done=0;
 function downloadBackup(){const payload={format:'my-hifz-progress-v2',exported:new Date().toISOString(),...data};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'})),a=el('a');a.href=url;a.download=`My-Hifz-progress-${dayKey()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Progress backup downloaded. Keep replacement image ZIPs separately.')}
 async function restoreBackup(file){if(!file)return;try{const x=JSON.parse(await file.text());if(x.format!=='my-hifz-progress-v2'||!Array.isArray(x.marks)||!Array.isArray(x.revisions))throw Error('Unsupported backup format');if(!confirm(cloudSession?'Restore this backup? It replaces this signed-in account’s current progress and mistake notes on all synced devices, not the images. Download a backup first if needed.':'Restore this backup? It replaces current progress and mistake notes, not the images.'))return;data={...data,...x,positions:x.positions||{},days:x.days||{},versions:{}};lastRevision=null;undoAction=null;$('trackStatus').textContent='';juz=Math.min(30,Math.max(1,Number(x.juz)||1));page=Math.min(count(juz),Math.max(1,Number(edition!=='original'?positionsForEdition()[juz]:x.page)||1));$('view').value=data.view||'fit';save();renderLibrary();renderReader();renderProgress();toast('Progress restored')}catch(e){toast('Restore failed: '+e.message)}finally{$('restoreInput').value=''}}
 for(const id of ['quarterJuz','replaceJuz'])for(const j of range(30)){const o=el('option','',`Juz ${j}`);o.value=j;$(id).append(o)}
-for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>close(b.dataset.close);for(const b of document.querySelectorAll('.mode'))b.onclick=()=>{mode=b.dataset.mode;for(const x of document.querySelectorAll('.mode'))x.classList.toggle('active',x===b);$('hint').textContent=mode==='mark'?'Tap the word or line to mark a mistake.':mode==='erase'?'Tap an existing mark to erase it.':'Choose Mark and tap the mistake. Use Erase to remove a mark.';renderMarks()};$('marks').onclick=newMark;$('saveMark').onclick=()=>{const m=data.marks.find(m=>m.id===currentMark);if(!m){markStatus('Mistake not found. Please mark it again.',true);return}if(!storeMistakeNote(m))return;if(!save()){markStatus('Could not save. Your note is still here. Try again or download a backup.',true);return}renderMarks();renderLibrary();if($('listDialog').open)renderMistakeList();close('mistakeDialog');toast('Mistake saved')};$('deleteMark').onclick=()=>{removeMark(currentMark);close('mistakeDialog')};$('reviewMark').onclick=()=>{const m=data.marks.find(m=>m.id===currentMark);if(m){if(!storeMistakeNote(m))return;m.p=Math.max(1,Math.min(count(m.j),Number($('movePage').value)||1));m.version=version(m.j);save();goto(m.j,m.p);close('mistakeDialog');toast('Mark reviewed')}};
-$('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1);$('pageNum').onchange=()=>goto(juz,$('pageNum').value);$('view').value=data.view||'fit';$('view').onchange=()=>{data.view=$('view').value;zoom=1;save();sizePage()};$('zoomIn').onclick=()=>{zoom=Math.min(5,zoom*1.25);sizePage()};$('zoomOut').onclick=()=>{zoom=Math.max(.5,zoom/1.25);sizePage()};$('focusRead').onclick=()=>{const on=$('reader').classList.toggle('focus-reading');$('focusRead').textContent=on?'Show tools':'Hide tools';$('focusRead').setAttribute('aria-pressed',String(on));requestAnimationFrame(sizePage)};$('full').onclick=()=>{toggleFull();setTimeout(fullscreenLabel,100)};document.addEventListener('fullscreenchange',()=>{if(nativeFull&&!document.fullscreenElement){nativeFull=false;$('reader').classList.remove('pseudo-full');document.body.style.overflow=''}fullscreenLabel()});window.addEventListener('resize',sizePage);if(window.ResizeObserver)new ResizeObserver(sizePage).observe($('stage'));
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>close(b.dataset.close);for(const b of document.querySelectorAll('.mode'))b.onclick=()=>{mode=b.dataset.mode;for(const x of document.querySelectorAll('.mode'))x.classList.toggle('active',x===b);$('hint').textContent=mode==='mark'?'Tap the word or line to mark a mistake.':mode==='erase'?'Tap an existing mark to erase it.':'Choose Mark and tap the mistake. Use Erase to remove a mark.';renderMarks()};$('marks').onclick=newMark;$('marks2').onclick=newMark;$('saveMark').onclick=()=>{const m=data.marks.find(m=>m.id===currentMark);if(!m){markStatus('Mistake not found. Please mark it again.',true);return}if(!storeMistakeNote(m))return;if(!save()){markStatus('Could not save. Your note is still here. Try again or download a backup.',true);return}renderMarks();renderLibrary();if($('listDialog').open)renderMistakeList();close('mistakeDialog');toast('Mistake saved')};$('deleteMark').onclick=()=>{removeMark(currentMark);close('mistakeDialog')};$('reviewMark').onclick=()=>{const m=data.marks.find(m=>m.id===currentMark);if(m){if(!storeMistakeNote(m))return;m.p=Math.max(1,Math.min(count(m.j),Number($('movePage').value)||1));m.version=version(m.j);save();goto(m.j,m.p);close('mistakeDialog');toast('Mark reviewed')}};
+$('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1);$('pageNum').onchange=()=>goto(juz,$('pageNum').value);$('view').value=data.view||'fit';$('view').onchange=()=>{data.view=$('view').value;zoom=1;save();sizePage()};$('zoomIn').onclick=()=>{zoom=Math.min(5,zoom*1.25);sizePage()};$('zoomOut').onclick=()=>{zoom=Math.max(.5,zoom/1.25);sizePage()};$('focusRead').onclick=()=>{const on=$('reader').classList.toggle('focus-reading');$('focusRead').textContent=on?'Show tools':'Hide tools';$('focusRead').setAttribute('aria-pressed',String(on));requestAnimationFrame(sizePage)};$('full').onclick=()=>{toggleFull();setTimeout(fullscreenLabel,100)};document.addEventListener('fullscreenchange',()=>{if(nativeFull&&!document.fullscreenElement){nativeFull=false;$('reader').classList.remove('pseudo-full');document.body.style.overflow=''}fullscreenLabel()});window.addEventListener('resize',sizePage);landscapeQuery.addEventListener?.('change',()=>{zoom=1;sizePage();$('stage').scrollTop=0;$('stage').scrollLeft=0;});if(window.ResizeObserver)new ResizeObserver(sizePage).observe($('stage'));
 $('libraryBtn').onclick=()=>{$('library').hidden=!$('library').hidden;requestAnimationFrame(sizePage)};$('hideLibrary').onclick=()=>{$('library').hidden=true;requestAnimationFrame(sizePage)};$('progressBtn').onclick=showProgress;$('backReading').onclick=showReader;$('mistakesBtn').onclick=()=>{renderMistakeList();modal('listDialog')};$('mistakeFilter').onchange=()=>{revisionScope=$('mistakeFilter').value;renderMistakeList();renderMarks()};$('nextMistake').onclick=()=>stepMistake(1);$('undo').onclick=()=>{if(!undoAction)return toast('Nothing to undo');const a=undoAction;undoAction=null;if(a.type==='add')data.marks=data.marks.filter(m=>m.id!==a.id);if(a.type==='delete')data.marks.push(a.mark);if(a.type==='deleteJuz'){const ids=new Set(data.marks.map(m=>m.id));data.marks.push(...a.marks.filter(m=>!ids.has(m.id)));}if(a.type==='revision')data.revisions=data.revisions.filter(r=>r.id!==a.id);save();renderMarks();renderLibrary();renderProgress();if($('listDialog').open)renderMistakeList();toast('Last action undone')};
 $('finishJuz').onclick=()=>logRevision(juz,[1,2,3,4]);$('undoRevision').onclick=undoLastRevision;$('undoProgress').onclick=undoLastRevision;$('logQuarter').onclick=()=>openQuarter();$('quarterJuz').onchange=updateQuarter;$('quarterNumber').onchange=updateQuarter;$('recordQuarter').onclick=recordQuarter;$('undoQuarter').onclick=undoQuarter;$('readQuarter').onclick=()=>{const j=+$('quarterJuz').value,q=+$('quarterNumber').value;close('quarterDialog');goto(j,Math.floor((q-1)*count(j)/4)+1)};
 $('replaceCurrent').onclick=()=>openReplace(juz);$('replaceJuz').onchange=()=>{$('resetJuz').disabled=!replacements[+$('replaceJuz').value];$('replaceFiles').value='';pending=[];$('preview').replaceChildren();$('applyReplace').disabled=true};$('replaceFiles').onchange=previewFiles;$('applyReplace').onclick=applyReplace;$('resetJuz').onclick=resetJuz;$('importAll').onclick=()=>$('allFiles').click();$('allFiles').onchange=()=>importAll($('allFiles').files[0]);$('backup').onclick=downloadBackup;$('restore').onclick=()=>$('restoreInput').click();$('restoreInput').onchange=()=>restoreBackup($('restoreInput').files[0]);
