@@ -253,6 +253,7 @@ function newMark(e){
  if(mode!=='mark'||e.target!==root||!loc||!(root===$('marks')?readerSlots.primary.ready:readerSlots.spread.ready))return;
  const r=root.getBoundingClientRect();if(!r.width||!r.height)return;
  const m={id:globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random(),j:loc.j,p:loc.p,edition,x:100*(e.clientX-r.left)/r.width,y:100*(e.clientY-r.top)/r.height,note:'',version:version(loc.j),time:new Date().toISOString()};
+ document.dispatchEvent(new CustomEvent('mistake-created',{detail:m}));
  data.marks.push(m);undoAction={type:'add',id:m.id};const saved=save();renderMarks();renderLibrary();openMark(m);markStatus(saved?'Mistake saved. Add a note if you wish.':'Not saved to this browser. Try Save again or download a backup.',!saved);
 }
 function removeMark(id){const m=data.marks.find(x=>x.id===id);if(!m)return;data.marks=data.marks.filter(x=>x.id!==id);undoAction={type:'delete',mark:m};save();renderMarks();renderLibrary();if($('listDialog').open)renderMistakeList();toast('Mistake removed. Undo is available.')}
@@ -408,7 +409,7 @@ window.visualViewport?.addEventListener('resize',clampMarkDialog);
 window.visualViewport?.addEventListener('scroll',clampMarkDialog);
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(clampMarkDialog).observe(floatingMarkDialog);
 
-function openMark(m){markStatus();selectedMistake=m.id;currentMark=m.id;updateRevisionNav();$('mistakeLocation').textContent=`Juz ${m.j} · Page ${m.p}${stale(m)?' · Position needs review':''}`;loadMistakeNote(m);$('reviewActions').hidden=!stale(m);$('movePage').max=count(m.j);$('movePage').value=Math.min(m.p,count(m.j));modal('mistakeDialog');clampMarkDialog()}
+function openMark(m){markStatus();selectedMistake=m.id;currentMark=m.id;updateRevisionNav();$('mistakeLocation').textContent=`Juz ${m.j} · Page ${m.p}${stale(m)?' · Position needs review':''}`;loadMistakeNote(m);document.dispatchEvent(new CustomEvent('mistake-opened',{detail:m}));$('reviewActions').hidden=!stale(m);$('movePage').max=count(m.j);$('movePage').value=Math.min(m.p,count(m.j));modal('mistakeDialog');clampMarkDialog()}
 let revisionScope='all', selectedMistake=null;
 const prevMistake=button('← Previous mistake',()=>stepMistake(-1)), revisionStatus=el('span','',''), noteButton=button('View / edit note',()=>{const m=data.marks.find(m=>m.id===selectedMistake);if(m)openMark(m)}), listButton=button('Mistake list',()=>{renderMistakeList();modal('listDialog')});
 $('nextMistake').before(prevMistake);$('nextMistake').after(revisionStatus,noteButton,listButton);
