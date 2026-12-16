@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id), range=n=>Array.from({length:n},(_,i)=>i+1), sortNames=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}), dayKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-const STORAGE='my-hifz-pages-v2';let data={juz:1,page:1,positions:{},marks:[],revisions:[],days:{},versions:{},view:'fit'};try{const s=JSON.parse(localStorage.getItem(STORAGE)||'null');if(s)data={...data,...s}}catch(e){}let juz=Number(data.juz)||1,page=Number(data.page)||1,mode='read',zoom=1,currentMark=null,pending=[],db,replacements={},currentURL=null,loadId=0,toastTimer,undoAction=null,lastRevision=null;
+const STORAGE='my-hifz-pages-v2';let data={juz:1,page:1,positions:{},marks:[],revisions:[],days:{},versions:{},view:'fit'};try{const s=JSON.parse(localStorage.getItem(STORAGE)||'null');if(s)data={...data,...s}}catch(e){}let juz=Number(data.juz)||1,page=Number(data.page)||1,mode='read',zoom=1,currentMark=null,pending=[],db,replacements={},toastTimer,undoAction=null,lastRevision=null;
 let cloudSession=null;
 let edition='original',hafizi=null,editionBusy=false,alahazrat=null,alahazratManifest=null;
 const ALA_SOURCE='https://raw.githubusercontent.com/muhammadnz143-ux/Quran/main/quran-alahazrat/';
@@ -18,7 +18,7 @@ function positionsForEdition(){return edition==='alahazrat'?(data.alahazratPosit
 function markInEdition(m){return (m.edition||'original')===edition;}
 function editionName(){return edition==='alahazrat'?'Alahazrat 15-line':edition==='hafizi'?'Tarteel 15-line':'Original Quran';}
 function editionUI(){ $('editionSelect').value=edition;$('hafiziInfo').textContent=hafizi?'610 pages installed on this device · available offline.':'Import the supplied 15-line Hafizi images ZIP once on this device.'; $('alaInfo').textContent=alahazrat?'All 30 Juz installed on this device · offline ready.':alaReady()?'Available online. Import the GitHub ZIP for offline reading.':'Source scans are being prepared in GitHub; you can also import the finished ZIP.';$('replaceCurrent').disabled=edition!=='original';$('importAll').disabled=edition!=='original';}
-async function switchEdition(value){if(!['original','hafizi','alahazrat'].includes(value))return;if(value==='alahazrat'&&!alaReady()){$('alaInfo').textContent='Checking GitHub for the 30 Juz…';if(!await loadAlaManifest()){$('editionSelect').value=edition;$('alaInfo').textContent='The GitHub scan build is not available yet. Import the ZIP once it is ready.';modal('editionDialog');return;}}if(value==='hafizi'&&!hafizi){$('editionSelect').value=edition;$('hafiziInfo').textContent='Choose the 15-line Hafizi ZIP below to install it first.';modal('editionDialog');return;}if(value===edition)return;positionsForEdition()[juz]=page;edition=value;try{localStorage.setItem('hifz-quran-edition',edition)}catch{}selectedMistake=null;revisionScope='all';undoAction=null;zoom=1;page=Math.max(1,Math.min(count(juz),positionsForEdition()[juz]||1));editionUI();goto(juz,page,false);renderProgress();}
+async function switchEdition(value){if(!['original','hafizi','alahazrat'].includes(value))return;if(value==='alahazrat'&&!alaReady()){$('alaInfo').textContent='Checking GitHub for the 30 Juz…';if(!await loadAlaManifest()){$('editionSelect').value=edition;$('alaInfo').textContent='The GitHub scan build is not available yet. Import the ZIP once it is ready.';modal('editionDialog');return;}}if(value==='hafizi'&&!hafizi){$('editionSelect').value=edition;$('hafiziInfo').textContent='Choose the 15-line Hafizi ZIP below to install it first.';modal('editionDialog');return;}if(value===edition)return;positionsForEdition()[juz]=page;edition=value;try{localStorage.setItem('hifz-quran-edition',edition)}catch{}selectedMistake=null;revisionScope='all';undoAction=null;zoom=1;page=Math.max(1,Math.min(count(juz),positionsForEdition()[juz]||1));editionUI();goto(juz,page,false);renderLibrary();renderProgress();}
 async function installHafizi(file){if(!file||editionBusy)return;editionBusy=true;$('hafiziZip').disabled=true;$('editionSelect').disabled=true;try{if(!db)throw Error('Device image storage unavailable');const entries=await zipEntries(file),numbered=new Map();for(const e of entries){const parts=e.name.split('/');if(parts.length>2)continue;const name=parts.pop();if(!name.endsWith('.png'))continue;const n=Number(name.slice(0,-4));if(!Number.isInteger(n)||n<1||n>610||numbered.has(n))throw Error('Unexpected or duplicate numbered page');numbered.set(n,e);}if(numbered.size!==610)throw Error('Expected all 610 numbered PNG pages in the Hafizi archive');if(navigator.storage?.persist)try{await navigator.storage.persist()}catch{}const files=[];for(const n of range(610)){const blob=await numbered.get(n).read();await checkImage(blob);files.push({name:n+'.png',blob});if(n%20===0)$('hafiziInfo').textContent='Checking '+n+' / 610 pages…';}const value={version:'hafizi-15-lines-610-v1',files};await dbOp('put','hafizi-edition',value);hafizi=value;switchEdition('hafizi');editionUI();toast('15-line Hafizi Quran installed. Available offline.');}catch(e){$('hafiziInfo').textContent='Import failed: '+e.message;}finally{editionBusy=false;$('hafiziZip').disabled=false;$('editionSelect').disabled=false;$('hafiziZip').value='';}}
 
 const freshData=()=>({juz:1,page:1,positions:{},marks:[],revisions:[],days:{},versions:{},view:'fit'});
@@ -27,11 +27,11 @@ const save=()=>{data.juz=juz;data.page=edition==='original'?page:(data.positions
 function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open('my-hifz-scans-v2',1);r.onupgradeneeded=()=>r.result.createObjectStore('juz');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(new Error('Image storage is blocked by another tab'))})}function dbOp(action,key,value){return new Promise((resolve,reject)=>{if(!db)return reject(new Error('Image storage unavailable'));const t=db.transaction('juz',action==='get'?'readonly':'readwrite'),s=t.objectStore('juz'),r=action==='get'?s.get(key):action==='put'?s.put(value,key):s.delete(key);t.oncomplete=()=>resolve(r.result);t.onerror=()=>reject(t.error||r.error);t.onabort=()=>reject(t.error||new Error('Storage transaction aborted'))})}
 function count(j=juz){if(edition==='alahazrat')return alaNames(j).length;if(edition==='hafizi'){const [a,b]=hafiziRange(j);return b-a+1;}return replacements[j]?.files?.length||ORIGINAL[j]?.length||0}function version(j){return edition==='alahazrat'?ALA_VERSION:edition==='hafizi'?hafizi.version:replacements[j]?.version||'original'}function stale(m){return m.version!==version(m.j)}function currentMarks(){return data.marks.filter(m=>markInEdition(m)&&m.j===juz&&m.p===page)}function dateActivity(){data.days[dayKey()]=true;save()}
 function el(tag,cls,txt){const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x}function button(txt,fn,cls){const b=el('button',cls,txt);b.onclick=fn;return b}function modal(id){const d=$(id);if(!d.open)d.showModal()}function close(id){if($(id).open)$(id).close()}
-function showReader(){ $('progress').hidden=true;$('reader').hidden=false;renderReaderTasks();requestAnimationFrame(sizePage)}function goto(j,p,record=true,mistakeId=null){selectedMistake=mistakeId;j=Math.min(30,Math.max(1,Number(j)||1));if(j!==juz){positionsForEdition()[juz]=page;resetPageChecks(juz,j);$('trackStatus').textContent='';}juz=j;page=Math.max(1,Math.min(count(juz),Number(p)||1));positionsForEdition()[juz]=page;showReader();if(record)dateActivity();else save();renderReader();renderLibrary()}
+function showReader(){ $('progress').hidden=true;$('reader').hidden=false;renderReaderTasks();requestAnimationFrame(sizePage)}function goto(j,p,record=true,mistakeId=null){selectedMistake=mistakeId;j=Math.min(30,Math.max(1,Number(j)||1));const changedJuz=j!==juz;if(changedJuz){positionsForEdition()[juz]=page;resetPageChecks(juz,j);$('trackStatus').textContent='';}juz=j;page=Math.max(1,Math.min(count(juz),Number(p)||1));positionsForEdition()[juz]=page;showReader();if(record)dateActivity();else save();renderReader();if(changedJuz)renderLibrary()}
 function renderLibrary(){const root=$('juzList');root.replaceChildren();for(const j of range(30)){const r=el('div','juz-row'),b=button('',()=>{goto(j,positionsForEdition()[j]||1);if(innerWidth<=800)$('library').hidden=true},'juz-main'+(j===juz?' selected':''));b.append(el('span','juz-number',j));const text=el('span');text.append(el('b','',`Juz ${j}`),el('small','',`${count(j)} pages · ${data.marks.filter(m=>markInEdition(m)&&m.j===j).length} marks${edition==='original'&&replacements[j]?' · custom':''}`));b.append(text);const rep=button('↻',()=>openReplace(j),'replace-icon');rep.title=`Replace Juz ${j} images`;rep.setAttribute('aria-label',rep.title);const done=button('✓',()=>logRevision(j,[1,2,3,4]),'juz-done');done.title=`Log a whole Juz ${j} revision`;done.setAttribute('aria-label',done.title);r.append(b,done);if(edition==='original')r.append(rep);root.append(r)}}
 // Landscape: keep the selected reading location and marks intact, but place it on its printed side.
 const landscapeQuery=matchMedia('(orientation: landscape)');
-let spreadLocation=null,spreadKey='',spreadURL=null;
+let spreadLocation=null,spreadKey='';
 function adjacentPage(location,dir){
  const j=location.j,p=location.p;
  if(p+dir>=1&&p+dir<=count(j))return {j,p:p+dir};
@@ -53,48 +53,180 @@ function turnTarget(location,dir){
  const edge=partner&&((dir>0&&!primaryOnLeft)||(dir<0&&primaryOnLeft))?partner:location;
  return adjacentPage(edge,dir);
 }
+// Page loads are isolated by slot and generation so a slow response can never
+// replace a newer selection or expose mistake marks on the wrong scan.
+const readerSlots={
+ primary:{wrap:'pageWrap',img:'pageImg',marks:'marks',status:'imageError',key:'',generation:0,ready:false,ratio:.72},
+ spread:{wrap:'pageWrap2',img:'pageImg2',marks:'marks2',status:'spreadImageError',key:'',generation:0,ready:false,ratio:.72}
+};
+const warmPages=new Set();
+let preloadTimer=null,preloadJob=null,preloadQueue=[];
+function pageAsset({j,p}){
+ const file=edition==='alahazrat'?alahazrat?.juz[j]?.[p-1]:edition==='hafizi'?hafizi?.files[hafiziRange(j)[0]+p-2]:replacements[j]?.files[p-1];
+ const name=file?.name||(edition==='alahazrat'?alaNames(j)[p-1]:ORIGINAL[j]?.[p-1]);
+ const src=file?null:edition==='alahazrat'&&name?ALA_SOURCE+j+'/'+encodeURIComponent(name):edition==='original'&&name?'quran/'+j+'/'+encodeURIComponent(name):null;
+ return {file,name,src,key:edition+':'+j+':'+p+':'+version(j)+(file?':local':'')};
+}
+function pageStatus(slot,message,retry){
+ const status=$(slot.status);
+ status.hidden=!message;
+ status.querySelector('span').textContent=message||'';
+ status.querySelector('button').hidden=!retry;
+ $(slot.wrap).setAttribute('aria-busy',String(!!message&&!retry));
+}
+function stopPageLoad(slot){
+ slot.generation++;
+ slot.cancel?.();slot.cancel=null;
+ if(slot.url){URL.revokeObjectURL(slot.url);slot.url=null;}
+ slot.ready=false;slot.failed=false;slot.key='';
+ const img=$(slot.img);img.hidden=true;img.removeAttribute('src');
+ $(slot.marks).hidden=true;
+ pageStatus(slot,'',false);
+}
+function warmSeen(src){
+ if(!src)return;
+ warmPages.add(src);
+ // Small bookkeeping set, not a decoded-image cache.
+ if(warmPages.size>80)warmPages.delete(warmPages.values().next().value);
+}
+function loadPageSlot(slot,loc,force=false){
+ const asset=pageAsset(loc);
+ if(!force&&slot.key===asset.key)return;
+ stopPageLoad(slot);
+ slot.key=asset.key;slot.loc=loc;slot.asset=asset;
+ const generation=slot.generation,active=()=>slot.generation===generation;
+ const src=asset.file?(slot.url=URL.createObjectURL(asset.file.blob)):asset.src;
+ const label='Juz '+loc.j+' · Page '+loc.p;
+ pageStatus(slot,'Loading '+label+'…',false);
+ let attempt=0;
+ function fail(){
+  if(!active())return;
+  slot.failed=true;
+  pageStatus(slot,(navigator.onLine?'Could not load ':'Offline · page not saved: ')+label+'.',true);
+  sizePage();renderMarks();
+ }
+ function start(){
+  if(!active())return;
+  if(!src){fail();return;}
+  const image=new Image();
+  image.id=slot.img;image.alt='Quran '+label;image.draggable=false;
+  image.decoding='async';image.fetchPriority='high';
+  let settled=false;
+  const cancel=()=>{
+   clearTimeout(timer);
+   image.onload=null;image.onerror=null;image.removeAttribute('src');
+   settled=true;
+  };
+  const failed=()=>{
+   if(settled)return;
+   cancel();slot.cancel=null;
+   if(!active())return;
+   if(!asset.file&&navigator.onLine&&attempt<2){
+    attempt++;
+    pageStatus(slot,'Retrying '+label+'…',false);
+    const delay=setTimeout(start,attempt===1?500:1400);
+    slot.cancel=()=>clearTimeout(delay);
+   }else fail();
+  };
+  const timer=setTimeout(failed,45000);
+  slot.cancel=cancel;
+  image.onload=()=>{
+   if(settled||!active())return;
+   settled=true;clearTimeout(timer);image.onload=null;image.onerror=null;slot.cancel=null;
+   if(!image.naturalWidth||!image.naturalHeight){fail();return;}
+   // Only reveal the image and its matching marks together.
+   $(slot.img).replaceWith(image);slot.ready=true;slot.failed=false;
+   slot.ratio=image.naturalWidth/image.naturalHeight;
+   $(slot.marks).hidden=false;pageStatus(slot,'',false);
+   warmSeen(asset.src);sizePage();renderMarks();schedulePreload();
+  };
+  image.onerror=failed;
+  if(!asset.file&&(attempt||force)&&navigator.onLine){
+   const retryURL=new URL(src,document.baseURI);
+   retryURL.searchParams.set('hifz_retry',String(Date.now())+'-'+attempt);
+   image.src=retryURL.href;
+  }else image.src=src;
+ }
+ start();
+}
+for(const slot of Object.values(readerSlots)){
+ $(slot.status).querySelector('button').onclick=()=>{if(slot.loc&&slot.key)loadPageSlot(slot,slot.loc,true);};
+}
+window.addEventListener('online',()=>{
+ for(const slot of Object.values(readerSlots))if(slot.failed&&slot.loc&&slot.key)loadPageSlot(slot,slot.loc,true);
+ schedulePreload();
+});
+// Warm the next two scans (one request at a time) after the current page
+// is displayed. On data-saver or a very slow connection only warm one.
+function schedulePreload(){
+ clearTimeout(preloadTimer);preloadQueue=[];
+ if(!readerSlots.primary.ready||(spreadLocation&&!readerSlots.spread.ready)||!navigator.onLine)return;
+ const current={j:juz,p:page},pair=spreadLocation?spreadPair(current):null;
+ const forward=pair?.partner&&!pair.primaryOnLeft?pair.partner:current;
+ const back=pair?.partner&&pair.primaryOnLeft?pair.partner:current;
+ const first=adjacentPage(forward,1),second=first&&adjacentPage(first,1),previous=adjacentPage(back,-1);
+ const conn=navigator.connection,limited=conn?.saveData||/2g/.test(conn?.effectiveType||'');
+ const targets=limited?[first]:[first,second,previous];
+ preloadQueue=targets.filter(Boolean).map(pageAsset).map(a=>a.src).filter(src=>src&&!warmPages.has(src));
+ preloadTimer=setTimeout(runPreload,180);
+}
+function runPreload(){
+ if(preloadJob||!readerSlots.primary.ready||(spreadLocation&&!readerSlots.spread.ready)||!navigator.onLine)return;
+ const src=preloadQueue.shift();
+ if(!src)return;
+ if(warmPages.has(src)){runPreload();return;}
+ const image=new Image();image.fetchPriority='low';image.decoding='async';
+ const finish=ok=>{
+  clearTimeout(timer);image.onload=null;image.onerror=null;
+  if(ok)warmSeen(src);else image.removeAttribute('src');
+  preloadJob=null;
+  runPreload();
+ };
+ const timer=setTimeout(()=>finish(false),45000);
+ preloadJob={image,src};image.onload=()=>finish(true);image.onerror=()=>finish(false);
+ image.src=src;
+}
 function syncSpread(){
  const current={j:juz,p:page},pair=landscapeQuery.matches?spreadPair(current):null;
- const loc=pair?.partner||null,wrap=$('pageWrap2'),img=$('pageImg2');
+ const loc=pair?.partner||null,wrap=$('pageWrap2');
  $('stage').classList.toggle('primary-on-left',!!loc&&pair.primaryOnLeft);
- const key=loc?edition+':'+loc.j+':'+loc.p+':'+version(loc.j):'';
  $('stage').classList.toggle('two-page-spread',!!loc);
+ const key=loc?pageAsset(loc).key:'';
  if(key!==spreadKey){
   spreadKey=key;spreadLocation=loc;
-  if(spreadURL){URL.revokeObjectURL(spreadURL);spreadURL=null;}
-  img.onload=null;img.onerror=null;img.removeAttribute('src');
-  wrap.hidden=!loc;wrap.classList.remove('spread-error');
-  if(loc){
-   const {j,p}=loc,file=edition==='alahazrat'?alahazrat?.juz[j]?.[p-1]:edition==='hafizi'?hafizi?.files[hafiziRange(j)[0]+p-2]:replacements[j]?.files[p-1];
-   let src;
-   if(file){spreadURL=URL.createObjectURL(file.blob);src=spreadURL;}
-   else if(edition==='alahazrat')src=ALA_SOURCE+j+'/'+alaNames(j)[p-1];
-   else src='quran/'+j+'/'+encodeURIComponent(ORIGINAL[j][p-1]);
-   img.alt='Quran Juz '+j+' page '+p;
-   img.onload=()=>{if(spreadKey===key){wrap.classList.remove('spread-error');sizePage();}};
-   img.onerror=()=>{if(spreadKey===key){wrap.classList.add('spread-error');sizePage();}};
-   img.src=src;
-  }
+  wrap.hidden=!loc;
+  if(loc)loadPageSlot(readerSlots.spread,loc);
+  else stopPageLoad(readerSlots.spread);
   renderMarks();
+  schedulePreload();
  }
  $('next').disabled=!turnTarget(current,1);
  $('prev').disabled=!turnTarget(current,-1);
  $('pageNum').title=loc?(pair.primaryOnLeft?'Left page; right page: Juz ':'Right page; left page: Juz ')+loc.j+' · '+loc.p:'Page number';
 }
-function renderReader(){const id=++loadId;$('readerTitle').textContent=`Juz ${juz}`;$('pageNum').value=page;$('pageNum').max=count();$('pageCount').textContent=count();$('prev').disabled=juz===1&&page===1;$('next').disabled=juz===30&&page===count();const img=$('pageImg'),file=edition==='alahazrat'?alahazrat?.juz[juz]?.[page-1]:edition==='hafizi'?hafizi.files[hafiziRange(juz)[0]+page-2]:replacements[juz]?.files[page-1];$('imageError').hidden=true;const old=currentURL;currentURL=null;let src;if(file){currentURL=URL.createObjectURL(file.blob);src=currentURL}else if(edition==='alahazrat')src=ALA_SOURCE+juz+'/'+alaNames(juz)[page-1];else src=`quran/${juz}/${encodeURIComponent(ORIGINAL[juz][page-1])}`;$('filename').textContent=`Juz_${juz}_page_${String(page).padStart(2,'0')} · ${file?.name||(edition==='alahazrat'?alaNames(juz)[page-1]:ORIGINAL[juz][page-1])||''}`;img.onload=()=>{if(id!==loadId)return;img.hidden=false;sizePage();renderMarks()};img.onerror=()=>{if(id!==loadId)return;img.hidden=true;$('imageError').hidden=false};img.src=src;if(old)URL.revokeObjectURL(old);$('stage').scrollTop=0;$('stage').scrollLeft=0;syncSpread();sizePage();renderMarks();updateCounts();renderQuickTrack()}
+function renderReader(){
+ clearTimeout(preloadTimer);preloadQueue=[];
+ $('readerTitle').textContent='Juz '+juz;
+ $('pageNum').value=page;$('pageNum').max=count();$('pageCount').textContent=count();
+ const loc={j:juz,p:page},asset=pageAsset(loc);
+ $('filename').textContent='Juz_'+juz+'_page_'+String(page).padStart(2,'0')+' · '+(asset.name||'');
+ loadPageSlot(readerSlots.primary,loc);
+ $('stage').scrollTop=0;$('stage').scrollLeft=0;
+ sizePage();renderMarks();renderQuickTrack();schedulePreload();
+}
 function sizePage(){
  syncSpread();
- const img=$('pageImg'),stage=$('stage');if(!img.naturalWidth||!stage.clientWidth)return;
- const w=Math.max(60,stage.clientWidth-4),h=Math.max(60,stage.clientHeight-4),ratio=img.naturalWidth/img.naturalHeight;
+ const img=$('pageImg'),stage=$('stage');if(!stage.clientWidth)return;
+ const w=Math.max(60,stage.clientWidth-4),h=Math.max(60,stage.clientHeight-4),ratio=readerSlots.primary.ratio;
  const reader=$('reader'),focused=reader.classList.contains('focus-reading'),clean=focused&&(reader.classList.contains('pseudo-full')||!!document.fullscreenElement);
  if(spreadLocation){
-  const other=$('pageImg2'),r2=other.naturalWidth&&other.naturalHeight?other.naturalWidth/other.naturalHeight:ratio;
-  const baseHeight=clean||data.view==='fit'||focused?Math.min(h,(w-4)/(ratio+r2)):data.view==='width'?(w-4)/(ratio+r2):img.naturalHeight;
+  const r2=readerSlots.spread.ratio;
+  const baseHeight=clean||data.view==='fit'||focused?Math.min(h,(w-4)/(ratio+r2)):data.view==='width'?(w-4)/(ratio+r2):(img.naturalHeight||h);
   $('pageWrap').style.width=Math.round(baseHeight*ratio*zoom)+'px';
   $('pageWrap2').style.width=Math.round(baseHeight*r2*zoom)+'px';
   $('pageWrap2').style.minHeight=Math.round(baseHeight*zoom)+'px';
  }else{
-  const base=clean?Math.min(w,h*ratio):focused?Math.max(w,h*ratio):data.view==='width'?w:data.view==='actual'?img.naturalWidth:Math.min(w,h*ratio);
+  const base=clean?Math.min(w,h*ratio):focused?Math.max(w,h*ratio):data.view==='width'?w:data.view==='actual'?(img.naturalWidth||w):Math.min(w,h*ratio);
   $('pageWrap').style.width=Math.round(base*zoom)+'px';
  }
  syncSwipeTouchAction();
@@ -104,7 +236,7 @@ function renderMarks(){
  const roots=[[$('marks'),{j:juz,p:page}],[$('marks2'),spreadLocation]];
  for(const [root,loc] of roots){
   root.replaceChildren();root.classList.toggle('interactive',mode!=='read');
-  if(!loc)continue;
+  if(!loc||!(root===$('marks')?readerSlots.primary.ready:readerSlots.spread.ready))continue;
   for(const m of data.marks.filter(m=>markInEdition(m)&&m.j===loc.j&&m.p===loc.p)){
    const b=button('',e=>{e.stopPropagation();if(mode==='erase'){removeMark(m.id);return}openMark(m)},'mark'+(stale(m)?' stale':''));
    b.style.left=m.x+'%';b.style.top=m.y+'%';b.title=m.note||'Mistake';b.setAttribute('aria-label', (stale(m)?'Needs review: ':'')+(m.note||'Mistake'));
@@ -118,7 +250,7 @@ function renderMarks(){
 }
 function newMark(e){
  const root=e.currentTarget,loc=root===$('marks2')?spreadLocation:{j:juz,p:page};
- if(mode!=='mark'||e.target!==root||!loc)return;
+ if(mode!=='mark'||e.target!==root||!loc||!(root===$('marks')?readerSlots.primary.ready:readerSlots.spread.ready))return;
  const r=root.getBoundingClientRect();if(!r.width||!r.height)return;
  const m={id:globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random(),j:loc.j,p:loc.p,edition,x:100*(e.clientX-r.left)/r.width,y:100*(e.clientY-r.top)/r.height,note:'',version:version(loc.j),time:new Date().toISOString()};
  data.marks.push(m);undoAction={type:'add',id:m.id};const saved=save();renderMarks();renderLibrary();openMark(m);markStatus(saved?'Mistake saved. Add a note if you wish.':'Not saved to this browser. Try Save again or download a backup.',!saved);
@@ -703,3 +835,4 @@ function renderDailyPlan(){
 // Refresh today's badges after returning to the app or crossing midnight.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderReaderTasks();if(!$('progress').hidden)renderDailyPlan();}});
 let lastTaskDay=dayKey();setInterval(()=>{const k=dayKey();if(k!==lastTaskDay){lastTaskDay=k;renderReaderTasks();if(!$('progress').hidden)renderDailyPlan();}},30000);
+
