@@ -444,14 +444,17 @@ function stepMistake(dir){
  if(target)focusMistake(target);else toast(ms.length?(dir>0?'No further mistakes':'No earlier mistakes'):'No mistakes recorded');
 }
 function removeJuzMistakes(j){if(!Number.isInteger(j)||j<1||j>30)return;const match=m=>markInEdition(m)&&m.j===j,removed=data.marks.filter(match);if(!removed.length)return;if(!confirm(`Delete all ${removed.length} mistake marks and notes in Juz ${j} of this Quran edition?${cloudSession?' This will also sync to your other devices.':''} Reading progress and recordings will not be affected.`))return;const before=data.marks;data.marks=before.filter(m=>!match(m));if(!save()){data.marks=before;return;}undoAction={type:'deleteJuz',marks:removed};if(removed.some(m=>m.id===selectedMistake))selectedMistake=null;if(removed.some(m=>m.id===currentMark))currentMark=null;renderMarks();renderLibrary();renderMistakeList();toast(`Deleted ${removed.length} mistakes from Juz ${j}. Undo is available.`);}
-function renderMistakeList(){exportButton.textContent='Export Juz '+juz+' mistakes';exportStatus.textContent='';const sel=$('mistakeFilter');sel.replaceChildren();for(const [value,label] of [['all','All Juz'],...range(30).map(j=>[String(j),'Juz '+j+' ('+data.marks.filter(m=>markInEdition(m)&&m.j===j).length+')']),['review','Needs review']]){const o=el('option','',label);o.value=value;sel.append(o)}if(![...sel.options].some(o=>o.value===revisionScope))revisionScope='all';sel.value=revisionScope;const filter=$('mistakeFilter').value,root=$('mistakeList');root.replaceChildren();let list=revisionList(filter);const selectedJuz=Number(filter),bulk=$('deleteJuzMistakes'),undoBulk=$('undoJuzMistakes');bulk.disabled=!Number.isInteger(selectedJuz)||selectedJuz<1||selectedJuz>30||!list.length;bulk.textContent=Number.isInteger(selectedJuz)&&selectedJuz>=1&&selectedJuz<=30?`Delete all mistakes in Juz ${selectedJuz} (${list.length})`:'Select a Juz to delete its mistakes';bulk.onclick=()=>removeJuzMistakes(selectedJuz);undoBulk.hidden=undoAction?.type!=='deleteJuz';undoBulk.onclick=()=>$('undo').click();if(!list.length){root.append(el('p','','No mistakes recorded.'));return}for(const m of list){const r=el('div','list-row'),go=button(`Juz ${m.j} · Page ${m.p}`,()=>{close('listDialog');focusMistake(m)},'go');if(m.verseRef)go.append(el('small','','Verse '+m.verseRef));go.append(mistakeNotePreview(m));if(stale(m)||m.p>count(m.j))go.append(el('small','',`${stale(m)?'Needs review':''}${m.p>count(m.j)?' · Original page no longer exists':''}`));r.append(go,button('Delete',()=>{if(confirm('Delete this mistake?'))removeMark(m.id)},'danger'));root.append(r)}}
-// Export the currently open Juz, independently of the list's filter.
+function renderMistakeList(){exportStatus.textContent='';const sel=$('mistakeFilter');sel.replaceChildren();for(const [value,label] of [['all','All Juz'],...range(30).map(j=>[String(j),'Juz '+j+' ('+data.marks.filter(m=>markInEdition(m)&&m.j===j).length+')']),['review','Needs review']]){const o=el('option','',label);o.value=value;sel.append(o)}if(![...sel.options].some(o=>o.value===revisionScope))revisionScope='all';sel.value=revisionScope;const filter=$('mistakeFilter').value,root=$('mistakeList');root.replaceChildren();const list=revisionList(filter);
+exportButton.textContent=filter==='all'?'Export all mistakes':filter==='review'?'Export mistakes needing review':'Export Juz '+filter+' mistakes';
+exportButton.disabled=exporting||!list.length;
+const selectedJuz=Number(filter),bulk=$('deleteJuzMistakes'),undoBulk=$('undoJuzMistakes');bulk.disabled=!Number.isInteger(selectedJuz)||selectedJuz<1||selectedJuz>30||!list.length;bulk.textContent=Number.isInteger(selectedJuz)&&selectedJuz>=1&&selectedJuz<=30?`Delete all mistakes in Juz ${selectedJuz} (${list.length})`:'Select a Juz to delete its mistakes';bulk.onclick=()=>removeJuzMistakes(selectedJuz);undoBulk.hidden=undoAction?.type!=='deleteJuz';undoBulk.onclick=()=>$('undo').click();if(!list.length){root.append(el('p','','No mistakes recorded.'));return}for(const m of list){const r=el('div','list-row'),go=button(`Juz ${m.j} · Page ${m.p}`,()=>{close('listDialog');focusMistake(m)},'go');if(m.verseRef)go.append(el('small','','Verse '+m.verseRef));go.append(mistakeNotePreview(m));if(stale(m)||m.p>count(m.j))go.append(el('small','',`${stale(m)?'Needs review':''}${m.p>count(m.j)?' · Original page no longer exists':''}`));r.append(go,button('Delete',()=>{if(confirm('Delete this mistake?'))removeMark(m.id)},'danger'));root.append(r)}}
+let exporting=false;
 const exportArea=el('div','actions');
 const previousLabel=el('label','',' Include previous verse (green, in brackets)');
 const previousCheck=el('input');previousCheck.type='checkbox';previousCheck.checked=true;previousLabel.prepend(previousCheck);
 previousLabel.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap';
 const exportStatus=el('p','small');exportStatus.setAttribute('role','status');
-const exportButton=button('Export current Juz mistakes',exportCurrentJuzMistakes);exportButton.type='button';
+const exportButton=button('Export all mistakes',exportFilteredMistakes);exportButton.type='button';
 exportArea.append(previousLabel,exportButton,exportStatus);$('mistakeList').before(exportArea);
 const exportSurahCache=new Map();
 async function exportSurah(n){
@@ -463,11 +466,13 @@ async function exportSurah(n){
  if(json.code!==200||surah?.number!==n||!Array.isArray(surah.ayahs)||surah.ayahs.length!==verseCounts[n-1]||surah.ayahs.some((a,i)=>a.numberInSurah!==i+1||typeof a.text!=='string'||!a.text.trim()))throw Error('Unexpected Quran text response');
  exportSurahCache.set(n,surah.ayahs);return surah.ayahs;
 }
-async function exportCurrentJuzMistakes(){
- const j=juz,selectedEdition=edition,withPrevious=previousCheck.checked;
- const marks=revisionList(String(j)).map(m=>({...m}));
- if(!marks.length){exportStatus.textContent='No mistakes in current Juz '+j+'.';return;}
- exportButton.disabled=true;exportStatus.textContent='Preparing Juz '+j+'…';
+async function exportFilteredMistakes(){
+ const filter=$('mistakeFilter').value,selectedEdition=edition,withPrevious=previousCheck.checked;
+ const marks=revisionList(filter).map(m=>({...m}));
+ if(exporting||!marks.length)return;
+ const scope=filter==='all'?'All Juz':filter==='review'?'Needs review':'Juz '+filter;
+ exporting=true;exportButton.disabled=true;$('mistakeFilter').disabled=true;
+ exportStatus.textContent='Preparing '+scope+'…';
  try{
   const refs=marks.map(m=>normalizeVerseRef(m.verseRef)).filter(Boolean);
   const needed=new Set();
@@ -475,11 +480,11 @@ async function exportCurrentJuzMistakes(){
   const surahs=new Map();
   const numbers=[...needed];for(let i=0;i<numbers.length;i+=4)await Promise.all(numbers.slice(i,i+4).map(async n=>surahs.set(n,await exportSurah(n))));
   const textFor=ref=>{const [n,a]=ref.split(':').map(Number);return surahs.get(n)[a-1].text;};
-  const doc=document.implementation.createHTMLDocument('Juz '+j+' — Mistakes');
+  const doc=document.implementation.createHTMLDocument(scope+' — Mistakes');
   doc.documentElement.lang='en';const meta=doc.createElement('meta');meta.setAttribute('charset','utf-8');doc.head.prepend(meta);
   const css=doc.createElement('style');css.textContent='body{max-width:800px;margin:24px auto;padding:0 16px;color:#111;background:white;font-family:Arial,sans-serif}h1{font-size:24px}article{border-bottom:1px solid #ddd;padding:12px 0;break-inside:avoid}h2{font-size:15px;margin:0 0 5px}.ayah{font-family:"Noto Naskh Arabic","Traditional Arabic",Arial,sans-serif;font-size:27px;line-height:1.9;text-align:right;margin:5px 0;white-space:pre-wrap}.prev{color:#15803d}.wrong{color:#b91c1c}.note{white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold;line-height:1.8}.ref{font:13px Arial,sans-serif;direction:ltr;unicode-bidi:isolate;display:inline-block}footer{font-size:12px;color:#555;margin-top:20px}@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{margin:0;max-width:none}button{display:none}}';doc.head.append(css);
   const add=(parent,tag,content,cls)=>{const node=doc.createElement(tag);if(content!=null)node.textContent=content;if(cls)node.className=cls;parent.append(node);return node;};
-  add(doc.body,'h1','Juz '+j+' — Mistakes ('+marks.length+')');
+  add(doc.body,'h1',scope+' — Mistakes ('+marks.length+')');
   add(doc.body,'p','Quran edition: '+selectedEdition+' · '+dayKey());
   const printButton=add(doc.body,'button','Print / Save as PDF');printButton.setAttribute('onclick','window.print()');
   const missing=marks.filter(m=>!normalizeVerseRef(m.verseRef)).length;
@@ -491,17 +496,17 @@ async function exportCurrentJuzMistakes(){
   }
   for(const [i,m] of marks.entries()){
    const article=add(doc.body,'article');const ref=normalizeVerseRef(m.verseRef);
-   add(article,'h2',(i+1)+'. Page '+m.p+(ref?' · '+ref:' · Verse not entered'));
+   add(article,'h2',(i+1)+'. Juz '+m.j+' · Page '+m.p+(ref?' · '+ref:' · Verse not entered'));
    if(ref)verseLine(article,ref,withPrevious?previousVerseRef(ref):'');
    if(m.note){const note=add(article,'div',null,'note');note.dir='auto';note.style.fontSize=validNoteSize(m.noteFontSize??24)+'px';if(m.noteRich?.text===m.note&&typeof m.noteRich.html==='string')note.innerHTML=safeNoteMarkup(m.noteRich.html);else note.textContent=m.note;}
   }
   if(refs.length)add(doc.body,'footer','Arabic Quran text: Al Quran Cloud (quran-uthmani), https://alquran.cloud/');
   const html='<!doctype html>\n'+doc.documentElement.outerHTML;
   const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
-  const a=el('a');a.href=url;a.download='My-Hifz-Juz-'+j+'-mistakes-'+dayKey()+'.html';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-  exportStatus.textContent='Exported '+marks.length+' mistakes from Juz '+j+'.';
+  const a=el('a');a.href=url;a.download='My-Hifz-'+scope.replace(' ','-')+'-mistakes-'+dayKey()+'.html';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  exportStatus.textContent='Exported '+marks.length+' mistake(s) · '+scope+'.';
  }catch(e){exportStatus.textContent='Export could not retrieve Quran verses. Check your internet connection and try again. No incomplete file was downloaded.';}
- finally{exportButton.disabled=false;}
+ finally{exporting=false;$('mistakeFilter').disabled=false;exportButton.disabled=!revisionList().length;}
 }
 function turn(delta){
  const target=turnTarget({j:juz,p:page},delta);
