@@ -1,8 +1,8 @@
 'use strict';
-const SHELL='my-hifz-shell-v66', PAGES='my-hifz-offline-pages-v1', SDK='my-hifz-sdk-v1';
+const SHELL='my-hifz-shell-v67', PAGES='my-hifz-offline-pages-v1', SDK='my-hifz-sdk-v1';
 const scope=new URL(self.registration.scope);
 const local=p=>new URL(p,scope).href;
-const shell=['index.html','style.css?v=7','pages.js','app.js?v=39','firebase-sync.js?v=2','offline.js','manifest.webmanifest','icon.svg','smart-revision.js?v=3','tilawa-revision.js?v=1'].map(local);
+const shell=['index.html','style.css?v=7','pages.js','app.js?v=39','firebase-sync.js?v=2','offline.js','manifest.webmanifest','icon.svg','smart-revision.js?v=3'].map(local);
 self.addEventListener('install',e=>e.waitUntil((async()=>{await (await caches.open(SHELL)).addAll(shell.map(url=>new Request(url,{cache:'reload'})));await self.skipWaiting();})()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 async function cacheFirst(request,name){
@@ -78,10 +78,6 @@ self.addEventListener('fetch',e=>{
   }
   if(u.pathname.startsWith(scope.pathname+'quran/')){respondScan(e,u);return;}
   if(shell.includes(u.href)){e.respondWith(cacheFirst(r,SHELL));return;}
- }
- // Keep pinned Tilawa SDK imports and ONNX runtime available after initial use.
- if(u.origin==='https://esm.sh'||(u.origin==='https://tilawa.dev'&&u.pathname.startsWith('/v2/runtime/ort/'))){
-  e.respondWith(cacheFirst(r,SDK));return;
  }
  if(u.origin==='https://www.gstatic.com'&&u.pathname.startsWith('/firebasejs/')){
   e.respondWith(cacheFirst(r,SDK));
