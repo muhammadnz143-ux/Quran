@@ -753,5 +753,141 @@ stop.onclick=miniStop.onclick=()=>{if(recorder&&!stop.disabled&&['recording','pa
 #stage[data-reading-night="true"] .page-load-status{color:#e0e8df}
 #stage .page-load-status button{white-space:normal;min-height:42px}
 #stage [aria-busy="true"] .page-load-status{padding-top:32px}
-</style></body></html>
-
+</style><style>
+#hifzMini{display:inline-flex;align-items:center;gap:7px;margin-inline-start:auto;min-height:28px;padding:2px 9px;border-radius:999px;background:#f1f6ee;border:1px solid #b8d3be;color:#214d3c;font-size:11px;font-weight:800;white-space:nowrap}
+#hifzMini i{width:19px;height:19px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#168d85 0 var(--naz,0%),#8964ce var(--naz,0%) var(--total,0%),#dce5dc var(--total,0%) 100%)}
+#hifzMini i:after{content:"";width:13px;height:13px;background:#f1f6ee;border-radius:50%}
+#reader.hifz-minimal #remainingJuzStrip,#reader.hifz-minimal #readerManzil,#reader.hifz-minimal #readerNazira{display:none!important}
+#reader.hifz-minimal .page-nav{grid-template-columns:minmax(0,1fr);justify-items:center}
+#reader.hifz-minimal .reader-nav-center{grid-column:1}
+#reader.focus-reading #hifzMini{display:none!important}
+#hifzSheet{position:fixed;inset:auto 0 0;margin:0 auto;width:min(620px,100%);max-width:100%;max-height:78dvh;border-radius:22px 22px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));background:#fbfaf5;overscroll-behavior:contain;box-shadow:0 -12px 50px #12392d35}
+#hifzSheet::backdrop{background:#143c2d4d}
+#hifzSheet .hifz-handle{height:4px;width:42px;border-radius:99px;background:#bac9be;margin:0 auto 12px}
+#hifzSheet .hifz-sheet-body,.hifz-card{display:grid;gap:10px}
+.hifz-card{padding:14px;border:1px solid #dce5da;border-radius:15px;background:white;min-width:0}
+.hifz-card h2,.hifz-card h3,.hifz-card p{margin:0}
+.hifz-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.hifz-actions button{white-space:normal;min-height:38px}
+.hifz-mode-select{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hifz-mode-select button[aria-pressed="true"].nazirah{background:#087e79;color:white}
+.hifz-mode-select button[aria-pressed="true"].manzil{background:#7652bd;color:white}
+.hifz-task-line{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.hifz-task-line button{white-space:normal;font-size:13px}
+.hifz-task-line strong{min-width:65px;font-size:13px}
+.hifz-task-line .nazirah{border-color:#79b9a9;color:#087e79}
+.hifz-task-line .manzil{border-color:#b9a3e5;color:#7652bd}
+.hifz-task-line .is-done{background:#edf5e9}
+.hifz-dash-hero{background:linear-gradient(115deg,#153e32,#25674f);border:1px solid #366d57;color:#fff;border-radius:18px;padding:18px;display:grid;gap:12px;box-shadow:0 4px 16px #153e321b}
+.hifz-dash-hero h2{color:#fff;font-size:clamp(22px,3vw,30px);margin:0}
+.hifz-dash-hero p,.hifz-dash-hero small{color:#dbece2;margin:0}
+.hifz-eyebrow{color:#dfc88e;letter-spacing:1.6px;font-size:10px;font-weight:800;text-transform:uppercase}
+.hifz-hero-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hifz-hero-stat{background:#ffffff12;border:1px solid #ffffff25;border-radius:12px;padding:10px;display:grid;gap:3px}
+.hifz-hero-stat strong{font-size:clamp(17px,3vw,27px);font-variant-numeric:tabular-nums}
+#progress{background:#f7f8f1;padding:clamp(10px,2.5vw,24px)}
+#progress #dailyPlan .weekly-figure{border-color:#c7ddcd;background:linear-gradient(145deg,#f1f8ef,#fff 55%,#f4f1e6)}
+#progress .weekly-block[role="button"]{cursor:pointer;touch-action:manipulation;outline-offset:2px}
+#progress .weekly-block[role="button"]:focus-visible{outline:3px solid #214d3c}
+.hifz-history-filters{display:flex;gap:7px;flex-wrap:wrap}
+.hifz-history-filters select{flex:1;min-width:100px}
+.hifz-record{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;border-bottom:1px solid #e5ebe2;padding:8px 0}
+.hifz-record-juz{min-width:38px;height:38px;display:grid;place-items:center;border-radius:10px;color:white;font-weight:800}
+.hifz-record-juz.nazirah{background:#087e79}.hifz-record-juz.manzil{background:#7652bd}
+.hifz-record small{display:block;color:#66776d;overflow-wrap:anywhere}
+.hifz-record button{font-size:12px;padding:6px}
+.hifz-strength-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(45px,1fr));gap:5px}
+.hifz-strength-grid button{white-space:normal;padding:7px 2px;display:grid;gap:3px;font-weight:800;border-color:transparent}
+.hifz-strength-grid small{font-weight:500;font-size:10px}
+@media(max-width:420px){#hifzMini{font-size:10px;gap:4px;padding:2px 6px}.hifz-hero-stat{padding:7px}.hifz-hero-stat small{font-size:10px}.hifz-card{padding:10px}}
+</style><script>
+(function(){
+'use strict';
+const reader=$('reader'),progress=$('progress'),modes=['nazirah','manzil'];
+const mini=button('',()=>openSheet(juz,false));mini.id='hifzMini';mini.type='button';mini.setAttribute('aria-haspopup','dialog');
+const ring=el('i'),miniText=el('span','','Today');ring.setAttribute('aria-hidden','true');mini.append(ring,miniText);reader.querySelector('.reader-head').append(mini);
+let classic=false;try{classic=localStorage.getItem('hifz-classic-controls-v1')==='1'}catch(e){}
+function applyClassic(){reader.classList.toggle('hifz-minimal',!classic);requestAnimationFrame(sizePage)}
+applyClassic();
+const sheet=el('dialog');sheet.id='hifzSheet';sheet.setAttribute('aria-labelledby','hifzSheetTitle');
+const heading=el('div','heading'),title=el('h2','','Today’s Hifz');title.id='hifzSheetTitle';heading.append(title,button('Close ×',()=>sheet.close()));
+const content=el('div','hifz-sheet-body');sheet.append(el('div','hifz-handle'),heading,content);document.body.append(sheet);
+let selectedJuz=1,selectedMode='nazirah',fromDashboard=false,historyMode='all',historyJuz='all',historyLimit=30;
+const totals=rows=>Object.fromEntries(modes.map(a=>[a,rows.filter(r=>r.a===a).length]));
+function weekLogs(){const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);const start=dayKey(d),end=dayKey();return fullJuzLogs(data.revisions.filter(r=>{const k=dayKey(new Date(r.time));return k>=start&&k<=end}))}
+function miniUpdate(){
+ if(document.querySelector('main').inert)return;
+ const n=totals(dailyFullLogs(dayKey())),target=goalTotal(),done=n.nazirah+n.manzil;
+ ring.style.setProperty('--naz',Math.min(100,n.nazirah/target*100)+'%');ring.style.setProperty('--total',Math.min(100,done/target*100)+'%');
+ miniText.textContent='Today '+done+'/'+target+' Juz';mini.setAttribute('aria-label','Hifz tracker: '+n.nazirah+' Nazira, '+n.manzil+' Manzil, target '+target+' Juz');
+}
+function openSheet(j,detail){selectedJuz=Number(j)||1;selectedMode=activityMode;fromDashboard=detail;renderSheet();if(!sheet.open)sheet.showModal()}
+function actionLog(qs){
+ const j=selectedJuz,a=selectedMode,k=dayKey(),time=new Date().toISOString();let records;
+ if(qs.length===4){
+  const prior=dailyFullLogs(k).filter(x=>Number(x.j)===j&&x.a===a).length;
+  if(prior&&!confirm(taskLabel(a)+' Juz '+j+' is already completed today. Record another reading?'))return;
+  const planned=dayTaskStatuses(k).find(x=>x.j===j&&x.a===a&&!x.done);
+  if(planned){markDailyTask(planned.i,k);if(dayTaskStatuses(k)[planned.i]?.done&&fromDashboard)sheet.close();else renderSheet();return}
+  records=taskQuarterRecords(data.revisions,k,a,j,prior+1,time);
+ }else{const group=crypto.randomUUID?.()||'hifz-'+Date.now()+'-'+Math.random();records=qs.map(q=>({id:group+'-'+q,group,j,q,time,activity:a}))}
+ if(!records.length)return;
+ const prev=data.revisions,prevDay=data.days[k],prevLast=lastRevision;
+ data.revisions=[...prev,...records];data.days[k]=true;lastRevision={ids:records.map(r=>r.id),label:taskLabel(a)+' · Juz '+j+(qs.length===4?'':' · Q'+qs.join(', Q'))};
+ if(!save()){data.revisions=prev;if(prevDay===undefined)delete data.days[k];else data.days[k]=prevDay;lastRevision=prevLast;return}
+ renderQuickTrack();renderProgress();if($('quarterDialog').open)updateQuarter();toast(lastRevision.label+' saved');if(fromDashboard)sheet.close();else renderSheet();
+}
+function dashboard(){sheet.close();showProgress();progress.scrollTop=0}
+function renderSheet(){
+ title.textContent=fromDashboard?'Juz '+selectedJuz+' · tracking':'Today’s Hifz';content.replaceChildren();
+ const goal=dailyGoal(),today=dayKey(),n=totals(dailyFullLogs(today));
+ const plan=el('section','hifz-card');plan.append(el('h3','','Today’s plan'),el('p','',n.nazirah+'/'+goal.nazirah+' Nazira · '+n.manzil+'/'+goal.manzil+' Manzil'));
+ for(const a of modes){const line=el('div','hifz-task-line');line.append(el('strong','',taskLabel(a)));
+  for(const x of visibleTaskSlots(dayTaskStatuses(today)).filter(x=>x.a===a)){const b=button(x.j?'Juz '+x.j+(x.done?' ✓':' · Done'):'Set task +',()=>{if(!x.j){dashboard();return}if(x.done)undoDailyTask(x.i,today);else markDailyTask(x.i,today);renderSheet()},a+(x.done?' is-done':''));line.append(b)}plan.append(line)}
+ const overdue=overdueTasks(today);if(overdue.length){const line=el('div','hifz-task-line');line.append(el('strong','','Overdue'));for(const x of overdue.slice(0,12))line.append(button(taskLabel(x.a)+' '+x.j+' · '+x.k,()=>{markDailyTask(x.i,x.k);renderSheet()},'danger'));if(overdue.length>12)line.append(el('small','',overdue.length+' total overdue'));plan.append(line)}content.append(plan);
+ const log=el('section','hifz-card');log.append(el('h3','','Record reading or revision'));
+ const pick=el('select');pick.setAttribute('aria-label','Juz to record');for(const j of range(30)){const o=el('option','','Juz '+j);o.value=j;pick.append(o)}pick.value=selectedJuz;pick.onchange=()=>{selectedJuz=Number(pick.value);renderSheet()};log.append(pick);
+ const modeRow=el('div','hifz-mode-select');for(const a of modes){const b=button(taskLabel(a),()=>{selectedMode=a;renderSheet()},a);b.setAttribute('aria-pressed',String(a===selectedMode));modeRow.append(b)}log.append(modeRow);
+ const w=totals(weekLogs().filter(x=>Number(x.j)===selectedJuz));log.append(el('p','small','This week: '+w.nazirah+' Nazira · '+w.manzil+' Manzil full completions'));
+ const actual=data.revisions.filter(r=>Number(r.j)===selectedJuz&&activityOf(r)===selectedMode&&dayKey(new Date(r.time))===today);
+ const qrow=el('div','hifz-actions');for(const q of range(4)){const n=actual.filter(r=>Number(r.q)===q).length;qrow.append(button('Q'+q+(n?' · '+n+'✓':''),()=>actionLog([q])))}log.append(qrow,button('✓ Log whole Juz '+selectedJuz,()=>actionLog([1,2,3,4]),'primary'));content.append(log);
+ const actions=el('div','hifz-actions'),undo=button('↶ Undo last log',()=>{if(lastRevision&&confirm('Undo the last recorded revision?'))undoLastRevision();renderSheet()});undo.disabled=!lastRevision;
+ actions.append(undo,button('Open dashboard',dashboard,'primary'),button('Read Juz '+selectedJuz,()=>{sheet.close();goto(selectedJuz,positionsForEdition()[selectedJuz]||1)}),button('Mistakes',()=>{sheet.close();renderMistakeList();modal('listDialog')}));
+ actions.append(button(classic?'Use minimal reader':'Show classic tracking controls',()=>{classic=!classic;try{localStorage.setItem('hifz-classic-controls-v1',classic?'1':'0')}catch(e){}applyClassic();renderSheet()}));content.append(actions);
+}
+function historyGroups(){
+ const map=new Map();for(const r of data.revisions){const a=activityOf(r),j=Number(r.j),q=Number(r.q);if(!modes.includes(a)||j<1||j>30||q<1||q>4||!Number.isFinite(Date.parse(r.time)))continue;
+  const k=[a,j,r.group||r.id||r.time].join('|');let g=map.get(k);if(!g){g={a,j,qs:[],time:r.time};map.set(k,g)}g.qs.push(q);if(Date.parse(r.time)>Date.parse(g.time))g.time=r.time;
+ }return [...map.values()].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
+}
+function renderHistory(root){
+ root.replaceChildren(el('h2','','Reading & revision history'),el('p','small','All saved quarter and full-Juz log entries. Repeated readings are retained.'));
+ const filters=el('div','hifz-history-filters'),mode=el('select'),juzSelect=el('select');mode.setAttribute('aria-label','Filter history by activity');juzSelect.setAttribute('aria-label','Filter history by Juz');
+ for(const [v,label] of [['all','All activities'],...modes.map(a=>[a,taskLabel(a)])]){const o=el('option','',label);o.value=v;mode.append(o)}
+ for(const j of [0,...range(30)]){const o=el('option','',j?'Juz '+j:'All 30 Juz');o.value=j?String(j):'all';juzSelect.append(o)}mode.value=historyMode;juzSelect.value=historyJuz;
+ mode.onchange=()=>{historyMode=mode.value;historyLimit=30;renderHistory(root)};juzSelect.onchange=()=>{historyJuz=juzSelect.value;historyLimit=30;renderHistory(root)};filters.append(mode,juzSelect);root.append(filters);
+ const rows=historyGroups().filter(g=>(historyMode==='all'||g.a===historyMode)&&(historyJuz==='all'||g.j===Number(historyJuz)));root.append(el('small','',rows.length+' saved entries'));
+ for(const g of rows.slice(0,historyLimit)){const qs=[...new Set(g.qs)].sort((a,b)=>a-b),row=el('div','hifz-record'),desc=el('div');desc.append(el('strong','',taskLabel(g.a)+' · '+(qs.length===4?'Whole Juz':'Quarter '+qs.join(', '))),el('small','',new Date(g.time).toLocaleString()));row.append(el('span','hifz-record-juz '+g.a,String(g.j)),desc,button('Read',()=>goto(g.j,positionsForEdition()[g.j]||1)));root.append(row)}
+ if(!rows.length)root.append(el('p','','No saved entries match these filters.'));if(rows.length>historyLimit)root.append(button('Show more',()=>{historyLimit+=30;renderHistory(root)}));
+}
+function decorateDashboard(){
+ const root=$('dailyPlan');if(!root)return;
+ const goal=dailyGoal(),logs=dailyFullLogs(dayKey()),n=totals(logs),week=weekLogs(),distinct=new Set(week.map(x=>Number(x.j))).size;
+ const hero=el('section','hifz-dash-hero');hero.append(el('span','hifz-eyebrow','Read · Revise · Reflect'),el('h2','','My Hifz journey'),el('p','',new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})));
+ const grid=el('div','hifz-hero-grid');for(const [v,label] of [[logs.length+'/'+goalTotal(),'Today’s Juz'],[distinct+'/30','Weekly distinct Juz'],[String(data.marks.filter(markInEdition).length),'Saved mistakes']]){const stat=el('div','hifz-hero-stat');stat.append(el('strong','',v),el('small','',label));grid.append(stat)}hero.append(grid,el('small','','Nazira '+n.nazirah+'/'+goal.nazirah+' · Manzil '+n.manzil+'/'+goal.manzil+' · Weekly activity '+week.length+'/'+goalTotal()*7));root.prepend(hero);
+ const figure=root.querySelector('.weekly-figure');if(figure){figure.append(el('p','small','Tap any Juz to inspect or record it. Completed Juz move right; repeats stay recorded without inflating distinct coverage.'));for(const tile of figure.querySelectorAll('[data-week-juz]')){tile.setAttribute('role','button');tile.tabIndex=0;const activate=()=>openSheet(Number(tile.dataset.weekJuz),true);tile.onclick=activate;tile.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activate()}}}}
+ const history=el('section','hifz-card');history.id='hifzHistory';renderHistory(history);root.append(history);
+ const strength=el('section','hifz-card');strength.append(el('h2','','Mistake review map'),el('p','small','Saved mistake marks in this Quran edition. No marks does not prove memorisation strength.'));
+ const mgrid=el('div','hifz-strength-grid');for(const j of range(30)){const n=data.marks.filter(m=>markInEdition(m)&&Number(m.j)===j).length;const b=button('',()=>{revisionScope=String(j);renderMistakeList();modal('listDialog')});b.style.background=n===0?'#e8eee5':n<3?'#f4e1a6':'#f1c7c1';b.style.color='#214d3c';b.append(el('span','',String(j)),el('small','',n+' marks'));b.setAttribute('aria-label','Juz '+j+', '+n+' saved mistakes');mgrid.append(b)}strength.append(mgrid);root.append(strength);
+}
+const oldDaily=renderDailyPlan;renderDailyPlan=function(){oldDaily();decorateDashboard();miniUpdate()};
+const oldReader=renderReaderTasks;renderReaderTasks=function(){oldReader();miniUpdate()};
+const oldShowProgress=showProgress;showProgress=function(){oldShowProgress();$('library').hidden=true};
+$('progressBtn').onclick=()=>{showProgress();progress.scrollTop=0};
+progress.querySelector('.heading h1').textContent='Hifz dashboard';
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)miniUpdate()});
+new MutationObserver(miniUpdate).observe(document.querySelector('main'),{attributes:true,attributeFilter:['inert']});
+new MutationObserver(miniUpdate).observe($('accountBtn'),{attributes:true,childList:true,attributeFilter:['data-cloud']});
+miniUpdate();if(!progress.hidden)renderDailyPlan();
+})();
+</script></body></html>
