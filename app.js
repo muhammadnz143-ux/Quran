@@ -535,9 +535,9 @@ function renderActivityHeatmap(){
  controls.append(button(heatYear?'Monthly view':'Yearly view',()=>{heatYear=!heatYear;heatOffset=0;renderActivityHeatmap()}));heatRoot.append(controls);
  const now=new Date(),start=heatYear?new Date(now.getFullYear()+heatOffset,0,1):new Date(now.getFullYear(),now.getMonth()+heatOffset,1),end=heatYear?new Date(start.getFullYear()+1,0,1):new Date(start.getFullYear(),start.getMonth()+1,1);
  const nav=el('div');nav.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0';const next=button('Next →',()=>{heatOffset++;renderActivityHeatmap()});next.disabled=heatOffset>=0;nav.append(button('← Previous',()=>{heatOffset--;renderActivityHeatmap()}),el('strong','',start.toLocaleDateString(undefined,heatYear?{year:'numeric'}:{year:'numeric',month:'long'})),next);heatRoot.append(nav);
- const targets={manzil:0,nazirah:0};const targetFor=(k,v)=>dayTaskSlots(k).filter(x=>x.a===v&&x.j).length;
+ const targets=dailyGoal();const targetFor=(k,v)=>k===dayKey()?targets[v]:dayTaskSlots(k).filter(x=>x.a===v&&x.j).length;
  const targetRow=el('div');targetRow.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:8px 0';
- targetRow.append(el('strong','','Daily targets: up to 3 Manzil and 3 Nazira Juz, based on your selected tasks'));heatRoot.append(targetRow);
+ targetRow.append(el('strong','','Today: '+targets.nazirah+' Nazira + '+targets.manzil+' Manzil Juz; previous days use saved tasks'));heatRoot.append(targetRow);
  const byDay=new Map();for(const r of data.revisions){const k=dayKey(new Date(r.time));if(!byDay.has(k))byDay.set(k,[]);byDay.get(k).push(r)}
  const amount=(rs,v)=>rs.filter(r=>activityOf(r)===v).length/4;
  const color=(n,t)=>t===0?(n>0?'#065f46':'#9ca3af'):n===0?'#b91c1c':n<t*.5?'#ea580c':n<t*.75?'#eab308':n<t?'#86c96b':n===t?'#15803d':'#065f46';
@@ -545,7 +545,7 @@ function renderActivityHeatmap(){
  if(!heatYear)for(const d of ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])grid.append(el('small','',d));
  for(let i=0;i<(start.getDay()+6)%7;i++)grid.append(el('span'));
  const details=el('div');details.setAttribute('aria-live','polite');let active=0,met=0,total=0;
- for(let d=new Date(start);d<end;d.setDate(d.getDate()+1)){const k=dayKey(d),rs=byDay.get(k)||[],future=k>dayKey(now),vs=heatMode==='all'?Object.keys(targets):[heatMode],n=amount(rs,heatMode);if(!future){if(vs.some(v=>amount(rs,v)>0))active++;if(vs.some(v=>targetFor(k,v)>0)&&dayTaskStatuses(k).filter(x=>x.j&&vs.includes(x.a)).every(x=>x.done))met++;total+=vs.reduce((a,v)=>a+amount(rs,v),0)}
+ for(let d=new Date(start);d<end;d.setDate(d.getDate()+1)){const k=dayKey(d),rs=byDay.get(k)||[],future=k>dayKey(now),vs=heatMode==='all'?Object.keys(targets):[heatMode],n=amount(rs,heatMode);if(!future){if(vs.some(v=>amount(rs,v)>0))active++;if(vs.some(v=>targetFor(k,v)>0)&&vs.every(v=>amount(rs,v)>=targetFor(k,v)))met++;total+=vs.reduce((a,v)=>a+amount(rs,v),0)}
  const b=button(heatYear?'':String(d.getDate()),()=>{details.replaceChildren(el('h3','',k));for(const v of Object.keys(targets)){const list=rs.filter(r=>activityOf(r)===v);details.append(el('p','',activityNames[v]+': '+amount(rs,v)+' Juz · '+(list.map(r=>'Juz '+r.j+' Q'+r.q).join(', ')||'No logs')))}});
  b.title=k+' · '+vs.map(v=>activityNames[v]+': '+amount(rs,v)).join(' · ');b.setAttribute('aria-label',b.title);b.disabled=future;b.style.cssText='min-width:0;padding:2px;border:0;border-radius:4px;color:white;background:'+(future?'#9ca3af':heatMode==='all'?'#374151':color(n,targetFor(k,heatMode)))+';'+(heatYear?'width:14px;height:14px;min-height:0':'min-height:42px');
  if(!heatYear&&!future&&heatMode!=='all')b.append(el('div','',String(n)));if(heatMode==='all'&&!future){for(const v of vs){const bar=el('div');bar.style.cssText='height:4px;margin:2px;background:'+color(amount(rs,v),targetFor(k,v));b.append(bar)}}grid.append(b)}
@@ -557,19 +557,20 @@ function renderMonthlyProgress(){
  const cal=$('calendar'),now=new Date(),first=new Date(now.getFullYear(),now.getMonth()+monthOffset,1),year=first.getFullYear(),month=first.getMonth();
  const modes=['manzil','nazirah'],records=Array.from({length:30},()=>Object.fromEntries(modes.map(v=>[v,[[],[],[],[]]])));
  for(const r of data.revisions){const d=new Date(r.time),q=records[r.j-1]?.[activityOf(r)]?.[r.q-1];if(q&&d.getFullYear()===year&&d.getMonth()===month)q.push(d)}
- const colors=['#b91c1c','#c2410c','#a16207','#4d7c0f','#15803d'];
+ const monthTarget=goalTotal()*new Date(year,month+1,0).getDate(), scaleMax=Math.max(1,Math.ceil(monthTarget/30));
+ const colors=['#b91c1c','#c2410c','#a16207','#4d7c0f','#15803d'];const colorFor=n=>colors[n===0?0:Math.min(4,Math.max(1,Math.ceil(n/scaleMax*4)))];
  cal.replaceChildren();cal.style.cssText='display:block;width:100%;min-width:0';
  const head=el('div');head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;flex-wrap:wrap';
  const next=button('Next month →',()=>{monthOffset++;renderMonthlyProgress()});next.disabled=monthOffset>=0;
  head.append(button('← Previous month',()=>{monthOffset--;renderMonthlyProgress()}),el('strong','',first.toLocaleDateString(undefined,{month:'long',year:'numeric'})),next);cal.append(head);
  const grid=el('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px';
- const details=el('div');details.setAttribute('aria-live','polite');let total=0,met=0,credited=0;
- records.forEach((byMode,i)=>{const counts=modes.map(v=>{const qs=byMode[v];qs.forEach(q=>q.sort((a,b)=>a-b));return Math.min(...qs.map(q=>q.length))});const n=counts.reduce((a,b)=>a+b,0);total+=n;credited+=Math.min(n,4);if(n>=4)met++;
- const b=button('',()=>{details.replaceChildren(el('h3','','Juz '+(i+1)+' · '+n+'/4'),el('p','',n>=4?'Monthly target achieved':(4-n)+' more completions required'));modes.forEach((v,j)=>{details.append(el('strong','',activityNames[v]+': '+counts[j]));for(let k=0;k<counts[j];k++){const d=new Date(Math.max(...byMode[v].map(q=>q[k].getTime())));details.append(el('div','',d.toLocaleString()))}});details.scrollIntoView({block:'nearest'});});b.style.cssText='background:'+colors[Math.min(n,4)]+';color:white;border:0;border-radius:10px;padding:10px 2px;display:flex;flex-direction:column;align-items:center;gap:4px';b.setAttribute('aria-label','Juz '+(i+1)+': '+n+' of 4');b.append(el('strong','','Juz '+(i+1)),el('strong','',n+'/4'));const dots=el('span','','●'.repeat(Math.min(n,4))+'○'.repeat(Math.max(0,4-n)));dots.style.cssText='font-size:10px;letter-spacing:2px';b.append(dots);grid.append(b)});
- const summary=el('div');summary.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0';for(const [value,label] of [[credited+'/120','Target progress'],[120-credited,'Remaining'],[met+'/30','Juz at target']]){const box=el('div');box.style.cssText='border:1px solid #15803d55;border-radius:10px;padding:10px 4px;text-align:center';const num=el('strong','',String(value));num.style.cssText='display:block;font-size:1.3em';box.append(num,el('small','',label));summary.append(box)}
- const track=el('div');track.style.cssText='height:9px;border-radius:8px;background:#8884;overflow:hidden;margin-bottom:12px';const fill=el('div');fill.style.cssText='height:100%;background:#16a34a;width:'+credited/120*100+'%';track.append(fill);
+ const details=el('div');details.setAttribute('aria-live','polite');let total=0,met=0;
+ records.forEach((byMode,i)=>{const counts=modes.map(v=>{const qs=byMode[v];qs.forEach(q=>q.sort((a,b)=>a-b));return Math.min(...qs.map(q=>q.length))});const n=counts.reduce((a,b)=>a+b,0);total+=n;if(n>0)met++;
+ const b=button('',()=>{details.replaceChildren(el('h3','','Juz '+(i+1)+' · '+n+' completed'),el('p','','Complete readings and revisions this month'));modes.forEach((v,j)=>{details.append(el('strong','',activityNames[v]+': '+counts[j]));for(let k=0;k<counts[j];k++){const d=new Date(Math.max(...byMode[v].map(q=>q[k].getTime())));details.append(el('div','',d.toLocaleString()))}});details.scrollIntoView({block:'nearest'});});b.style.cssText='background:'+colorFor(n)+';color:white;border:0;border-radius:10px;padding:10px 2px;display:flex;flex-direction:column;align-items:center;gap:4px';b.setAttribute('aria-label','Juz '+(i+1)+': '+n+' completions');b.append(el('strong','','Juz '+(i+1)),el('strong','',String(n)));const dots=el('span','','●'.repeat(Math.min(n,scaleMax,8))+(n>scaleMax?' +':''));dots.style.cssText='font-size:10px;letter-spacing:2px';b.append(dots);grid.append(b)});
+ const summary=el('div');summary.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0';for(const [value,label] of [[total+'/'+monthTarget,'Activity target'],[Math.max(0,monthTarget-total),'Remaining'],[met+'/30','Distinct Juz read']]){const box=el('div');box.style.cssText='border:1px solid #15803d55;border-radius:10px;padding:10px 4px;text-align:center';const num=el('strong','',String(value));num.style.cssText='display:block;font-size:1.3em';box.append(num,el('small','',label));summary.append(box)}
+ const track=el('div');track.style.cssText='height:9px;border-radius:8px;background:#8884;overflow:hidden;margin-bottom:12px';const fill=el('div');fill.style.cssText='height:100%;background:#16a34a;width:'+Math.min(100,total/monthTarget*100)+'%';track.append(fill);
  cal.append(summary,track,el('p','small',total+' total complete readings and revisions · Tap a Juz for details'),grid);
- const legend=el('div');legend.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:12px 0';['0 · Unread','1 · Once','2 · Twice','3 · Thrice','4+ · Complete'].forEach((label,i)=>{const item=el('span','',label);item.style.cssText='background:'+colors[i]+';color:white;padding:5px 8px;border-radius:5px';legend.append(item)});cal.append(legend,details);
+ const legend=el('div');legend.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:12px 0';['Unread','Read','Revised','Multiple completions','High activity'].forEach((label,i)=>{const item=el('span','',label);item.style.cssText='background:'+colors[i]+';color:white;padding:5px 8px;border-radius:5px';legend.append(item)});cal.append(legend,details);
 }
 function showProgress(){if(document.fullscreenElement)document.exitFullscreen();$('reader').classList.remove('pseudo-full');document.body.style.overflow='';$('reader').hidden=true;$('progress').hidden=false;renderProgress();if(innerWidth<=800)$('library').hidden=true}
 function openQuarter(j=juz,q=Math.min(4,Math.floor((page-1)*4/Math.max(1,count()))+1)){$('quarterJuz').value=j;$('quarterNumber').value=q;updateQuarter();modal('quarterDialog')}function updateQuarter(){const j=Number($('quarterJuz').value),q=Number($('quarterNumber').value),n=revCount(j,q);$('quarterTitle').textContent=`Juz ${j}`;$('quarterCount').textContent=`${n} quarter completions`;$('undoQuarter').disabled=!n}
@@ -708,6 +709,9 @@ function fullJuzLogs(rs){
  return [...groups.values()].flatMap(g=>Array.from({length:Math.min(...g.q)},()=>({j:g.j,a:g.a})));
 }
 // Daily task badges and the Progress page share the same dated quarter records.
+function dailyGoal(){const g=data.dailyTarget,n=Number(g?.nazirah),m=Number(g?.manzil);return Number.isInteger(n)&&Number.isInteger(m)&&n>=0&&n<=3&&m>=0&&m<=3&&n+m>0?{nazirah:n,manzil:m}:{nazirah:3,manzil:1};}
+function goalTotal(){const g=dailyGoal();return g.nazirah+g.manzil;}
+function visibleTaskSlots(rows){const goal=dailyGoal();return ['nazirah','manzil'].flatMap(a=>{const all=rows.filter(x=>x.a===a),selected=all.filter(x=>x.j);return [...selected,...all.filter(x=>!x.j).slice(0,Math.max(0,goal[a]-selected.length))].sort((x,y)=>x.i-y.i);});}
 function dayTaskSlots(k,plans=data.dailyPlans||{}){
  return ['nazirah','nazirah','manzil','manzil','nazirah','manzil'].map((a,i)=>({i,a,j:Number(plans[k]?.[i]||0)}));
 }
@@ -757,7 +761,7 @@ function renderReaderTasks(){
  for(const a of ['manzil','nazirah']){
   const root=$(a==='manzil'?'readerManzil':'readerNazira');if(!root)continue;root.replaceChildren();
   const old=overdue.filter(x=>x.a===a);root.classList.toggle('has-overdue',old.length>0);root.append(el('span','reader-task-label',taskLabel(a)+(old.length?' · '+old.length+' left':'')));
-  const chosen=ss.filter(v=>v.a===a&&v.j);const visible=chosen.length?chosen:ss.filter(v=>v.a===a).slice(0,1);
+  const visible=visibleTaskSlots(ss).filter(v=>v.a===a);
   for(const x of visible){
    const b=button('',()=>{if(!x.j){showProgress();return;}if(x.done)undoDailyTask(x.i,k);else markDailyTask(x.i,k);},'reader-task-number '+(x.j?(x.done?'is-done':'is-pending'):'is-unset'));
    b.type='button';b.append(el('span','task-digit',x.j?String(x.j):'+'));if(x.done)b.append(el('span','task-tick','✓'));
@@ -780,38 +784,55 @@ function quranCoverage(rows,target){
  const counts=range(30).map(j=>rows.filter(r=>Number(r.j)===j).length);
  return {counts,credited:counts.reduce((sum,n)=>sum+Math.min(n,target),0),complete:Math.min(...counts)};
 }
+function renderWeekFigure(rows,oldTiles){
+ const map=new Map(range(30).map(j=>[j,{j,n:0,m:0}]));
+ for(const r of rows){const x=map.get(Number(r.j));if(x){if(r.a==='nazirah')x.n++;else if(r.a==='manzil')x.m++;}}
+ const pending=[...map.values()].filter(x=>x.n+x.m===0),done=[...map.values()].filter(x=>x.n+x.m>0);
+ const figure=el('section','weekly-figure'),head=el('div','weekly-figure-head'),info=el('div');
+ info.append(el('h2','','Your weekly Quran'),el('p','',done.length+' of 30 distinct Juz completed · '+rows.length+' total readings / revisions'));
+ head.append(info,el('strong','weekly-percent',Math.round(done.length/30*100)+'%'));figure.append(head);
+ const bar=el('div','weekly-cover-track'),fill=el('div');fill.style.width=done.length/30*100+'%';bar.append(fill);figure.append(bar);
+ const layout=el('div','weekly-journey');
+ function pile(title,list,side,sub){const panel=el('section','weekly-pile '+side),heading=el('div','weekly-pile-heading'),grid=el('div','weekly-blocks');heading.append(el('div','',title),el('strong','',String(list.length)));panel.append(heading,el('small','',sub),grid);
+ for(const x of list){const t=el('div','weekly-block '+(side==='remaining'?'unread':x.n&&x.m?'both':x.m?'manzil':'nazirah'));t.dataset.weekJuz=String(x.j);t.dataset.side=side;t.title='Juz '+x.j+(side==='remaining'?' · not yet completed':' · Nazira '+x.n+' · Manzil '+x.m);t.setAttribute('aria-label',t.title);t.append(el('span','weekly-block-number',String(x.j)));if(side==='complete'&&x.n+x.m>1)t.append(el('small','weekly-repeat','×'+(x.n+x.m)));grid.append(t);}
+ if(!list.length)grid.append(el('p','weekly-empty',side==='complete'?'Completed Juz will appear here.':'Alhamdulillah! All 30 Juz covered.'));return panel;}
+ layout.append(pile('Remaining',pending,'remaining','Juz left to cover'),el('div','weekly-arrow','→'),pile('Completed',done,'complete','Juz read or revised'));figure.append(layout);
+ const legend=el('div','weekly-legend');for(const [c,label] of [['nazirah','Nazira'],['manzil','Manzil'],['both','Both'],['unread','Remaining']]){const item=el('span');item.append(el('i','weekly-swatch '+c),el('span','',label));legend.append(item);}figure.append(legend);
+ requestAnimationFrame(()=>{if(!figure.isConnected||!figure.getClientRects().length||matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(const t of figure.querySelectorAll('[data-week-juz]')){const prev=oldTiles.get(t.dataset.weekJuz);if(!prev||!prev.rect.width||prev.side===t.dataset.side||!t.animate)continue;const r=t.getBoundingClientRect();if(r.width)t.animate([{transform:'translate('+(prev.rect.left-r.left)+'px,'+(prev.rect.top-r.top)+'px) scale(.9)',opacity:.7},{transform:'translate(0,0) scale(1.12)',opacity:1,offset:.78},{transform:'translate(0,0) scale(1)',opacity:1}],{duration:650,easing:'cubic-bezier(.2,.75,.25,1)'});}});
+ return figure;
+}
 function renderDailyPlan(){
  const today=dayKey(), root=$('dailyPlan')||el('section');root.id='dailyPlan';
+ const oldTiles=new Map([...root.querySelectorAll('[data-week-juz]')].map(t=>[t.dataset.weekJuz,{rect:t.getBoundingClientRect(),side:t.dataset.side}]));
  if(!root.isConnected)$('progress').querySelector('.heading').after(root);
  root.replaceChildren();root.style.cssText='display:grid;gap:12px;margin:12px 0';
  const logs=data.revisions, plans=data.dailyPlans||{}, now=new Date(), week=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7), month=new Date(now.getFullYear(),now.getMonth(),1);
  const forDay=k=>dailyFullLogs(k,logs);
  const slots=k=>dayTaskSlots(k,plans);
+ const goal=dailyGoal(), daily=goalTotal(), monthDays=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
  const statuses=k=>dayTaskStatuses(k,plans,logs);
  const counts=rows=>['nazirah','manzil'].map(a=>rows.filter(x=>x.a===a).length);
- const charts=el('div');charts.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px';
- for(const [label,start,rounds] of [['Today',today,0],['This week',dayKey(week),1],['This month',dayKey(month),4]]){
-  const rows=fullJuzLogs(logs.filter(r=>{const k=dayKey(new Date(r.time));return k>=start&&k<=today})),ns=counts(rows),actual=rows.length;
-  const selected=slots(today).filter(x=>x.j), completed=statuses(today).filter(x=>x.done).length;
-  const total=rounds?30*rounds:selected.length;
-  const coverage=rounds?quranCoverage(rows,rounds):null;
-  const n=coverage?coverage.credited:completed;
-  const elapsed=label==='Today'?1:label==='This week'?(now.getDay()+6)%7+1:now.getDate();
-  const days=label==='Today'?1:label==='This week'?7:new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
-  const pace=total*elapsed/days, ahead=Math.max(0,Math.floor(n-pace)),extra=Math.max(0,actual-total);
-  const remaining=Math.max(0,total-n), percent=total?Math.round(100*n/total):0;
-  const c=el('div');c.style.cssText='text-align:center;padding:10px;border:1px solid #8885;border-radius:12px';
-  const ring=el('div');ring.style.cssText='position:relative;width:100px;height:100px;margin:8px auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#15803d '+Math.min(100,percent)+'%,#b94b4b 0)';
-  const center=el('strong','',total?percent+'%':'—');center.style.cssText='display:grid;place-items:center;background:Canvas;color:CanvasText;border-radius:50%;width:76px;height:76px';ring.append(center);
-  const exceeded=total>0&&n>=total&&actual>total;
-  if(ahead>0||exceeded){const star=el('span','','★');star.style.cssText='position:absolute;top:-5px;right:-5px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:22px;line-height:1;color:#713f12;background:#facc15;border:2px solid Canvas;box-shadow:0 1px 4px #0004';star.title=exceeded?extra+' Juz above target':ahead+' Juz ahead of pace';star.setAttribute('aria-label',star.title);ring.append(star);}
-  c.append(el('strong','',label),ring,el('div','',total?n+'/'+total+(rounds?' Juz':' tasks')+' · '+remaining+' left':'No tasks set'),el('small','','Nazira '+ns[0]+' · Manzil '+ns[1]));
-  if(rounds)c.append(el('div','',coverage.complete+'/'+rounds+' complete Quran'+(rounds===1?'':'s')));
-  if(ahead>0||exceeded){const note=el('div','',exceeded?'★ Target exceeded':'★ '+ahead+' Juz ahead of pace');note.style.cssText='font-weight:700;font-size:12px;color:CanvasText;margin-top:5px';c.append(note);}
-  charts.append(c)}
- const taskColumns=el('div');taskColumns.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start';const todayCol=el('section'),historyCol=el('section');for(const col of [todayCol,historyCol])col.style.cssText='display:grid;gap:8px;min-width:0;overflow-wrap:anywhere';taskColumns.append(todayCol,historyCol);root.append(charts,taskColumns);todayCol.append(el('h2','','Today’s tasks'));
- const status=statuses(today),planned=status.filter(x=>x.j).length;todayCol.append(el('strong','',status.filter(x=>x.done).length+'/'+planned+' planned tasks completed'),el('small','','Select up to 3 Nazira and 3 Manzil Juz. Leave unused slots empty.'));
- [...status.filter(x=>x.a==='nazirah'),...status.filter(x=>x.a==='manzil')].forEach(x=>{const i=x.i;const row=el('div');row.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';const sel=el('select');sel.setAttribute('aria-label',taskLabel(x.a)+' task '+(i>=4?3:i%2+1));for(const j of [0,...range(30)]){const o=el('option','',j?'Juz '+j:'Select Juz');o.value=j;sel.append(o)}sel.value=x.j;sel.onchange=()=>{const p=(data.dailyPlans??={});const v=slots(today).map(t=>t.j);v[i]=Number(sel.value);p[today]=v;save();renderDailyPlan();renderReaderTasks()};const b=button(x.done?'Completed ✓': 'Mark completed',()=>markDailyTask(i,today),x.done?'daily-plan-done':'');b.disabled=!x.j||x.done;row.append(el('strong','',taskLabel(x.a)),sel,b);todayCol.append(row)});
+ const goalBox=el('section','goal-box'),goalInfo=el('div');goalInfo.append(el('h2','','Set daily target'),el('p','',daily+' Juz per day · '+(daily*7)+' per week · '+(daily*monthDays)+' this month'));
+ const control=el('div','goal-controls'),inputs={};
+ for(const a of ['nazirah','manzil']){const label=el('label','goal-field '+a);label.append(el('span','',taskLabel(a)));const select=el('select');select.setAttribute('aria-label',taskLabel(a)+' Juz per day');for(let n=0;n<=3;n++){const o=el('option','',String(n));o.value=n;select.append(o);}select.value=goal[a];inputs[a]=select;label.append(select);control.append(label);}
+ control.append(button('Save target',()=>{const next={nazirah:Number(inputs.nazirah.value),manzil:Number(inputs.manzil.value)};if(next.nazirah+next.manzil===0){toast('Choose at least one Juz per day.');return;}const old=data.dailyTarget;data.dailyTarget=next;if(!save()){if(old===undefined)delete data.dailyTarget;else data.dailyTarget=old;return;}renderProgress();toast('Daily target saved');},'primary'));goalBox.append(goalInfo,control);root.append(goalBox);
+ const charts=el('div','goal-charts');
+ for(const [label,start,days] of [['Today',today,1],['This week',dayKey(week),7],['This month',dayKey(month),monthDays]]){
+   const rows=fullJuzLogs(logs.filter(r=>{const k=dayKey(new Date(r.time));return k>=start&&k<=today})),ns=counts(rows),actual=rows.length,total=daily*days;
+   const remaining=Math.max(0,total-actual),percent=Math.round(100*Math.min(actual,total)/total);
+   const c=el('div','goal-card'),ring=el('div','goal-ring'),nazPct=Math.min(100,100*ns[0]/total),manPct=Math.min(100,nazPct+100*ns[1]/total);
+   ring.style.background='conic-gradient(#098e89 0 '+nazPct+'%,#8964ce '+nazPct+'% '+manPct+'%,#e8ebe8 '+manPct+'% 100%)';
+   ring.append(el('strong','',percent+'%'));
+   c.append(el('strong','goal-period',label),ring,el('div','goal-count',actual+'/'+total+' Juz'),el('small','',remaining?remaining+' left':actual>total?'Target exceeded by '+(actual-total):'Target reached ✓'),el('small','', 'Nazira '+ns[0]+'/'+goal.nazirah*days+' · Manzil '+ns[1]+'/'+goal.manzil*days));
+   if(days>1)c.append(el('small','',quranCoverage(rows,1).complete+' complete Quran'+(quranCoverage(rows,1).complete===1?'':'s')));
+   charts.append(c);
+ }
+ root.append(charts);
+ const weekRows=fullJuzLogs(logs.filter(r=>{const k=dayKey(new Date(r.time));return k>=dayKey(week)&&k<=today}));
+ root.append(renderWeekFigure(weekRows,oldTiles));
+ const taskColumns=el('div','goal-task-columns'),todayCol=el('section'),historyCol=el('section');for(const col of [todayCol,historyCol])col.style.cssText='display:grid;gap:8px;min-width:0;overflow-wrap:anywhere';taskColumns.append(todayCol,historyCol);root.append(taskColumns);todayCol.append(el('h2','','Today’s tasks'));
+ const status=statuses(today),planned=status.filter(x=>x.j).length;todayCol.append(el('strong','',status.filter(x=>x.done).length+'/'+planned+' selected tasks completed'),el('small','','Select '+goal.nazirah+' Nazira and '+goal.manzil+' Manzil Juz. Existing selected tasks are kept when you change the target.'));
+ visibleTaskSlots(status).forEach(x=>{const i=x.i;const row=el('div');row.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';const sel=el('select');sel.setAttribute('aria-label',taskLabel(x.a)+' task '+(i>=4?3:i%2+1));for(const j of [0,...range(30)]){const o=el('option','',j?'Juz '+j:'Select Juz');o.value=j;sel.append(o)}sel.value=x.j;sel.onchange=()=>{const p=(data.dailyPlans??={});const before=p[today];const v=slots(today).map(t=>t.j);v[i]=Number(sel.value);p[today]=v;if(!save()){if(before===undefined)delete p[today];else p[today]=before;}renderDailyPlan();renderReaderTasks()};const b=button(x.done?'Completed ✓':'Mark completed',()=>markDailyTask(i,today),x.done?'daily-plan-done':'');b.disabled=!x.j||x.done;row.append(el('strong','',taskLabel(x.a)),sel,b);todayCol.append(row)});
  historyCol.append(el('h2','','Previous three days'));
  for(let i=1;i<=3;i++){
   const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i),k=dayKey(d),ss=statuses(k),rows=forDay(k),n=ss.filter(x=>x.done).length;
@@ -829,12 +850,10 @@ function renderDailyPlan(){
   }
   historyCol.append(box);
  }
- for(const [title,start,target] of [['Weekly Quran completion',dayKey(week),1],['Monthly Quran completion',dayKey(month),4]]){
-  const rows=fullJuzLogs(logs.filter(r=>{const k=dayKey(new Date(r.time));return k>=start&&k<=today})),coverage=quranCoverage(rows,target);
-  root.append(el('h2','',title));
-  for(let cycle=1;cycle<=target;cycle++){const n=coverage.counts.filter(x=>x>=cycle).length,p=el('progress');p.max=30;p.value=n;p.style.width='100%';root.append(el('div','','Quran '+cycle+' · '+n+'/30 distinct Juz'),p);}
-  root.append(el('strong','',coverage.complete+'/'+target+' complete Quran'+(target===1?'':'s')));
- }
+ const monthlyRows=fullJuzLogs(logs.filter(r=>{const k=dayKey(new Date(r.time));return k>=dayKey(month)&&k<=today})),monthlyCoverage=quranCoverage(monthlyRows,Math.max(1,Math.ceil(daily*monthDays/30)));
+ const coverageBox=el('section','goal-coverage');coverageBox.append(el('h2','','Monthly Quran coverage'),el('small','','Distinct Juz per complete Quran · independent of activity target'));
+ for(let cycle=1;cycle<=Math.max(1,Math.ceil(daily*monthDays/30));cycle++){const n=monthlyCoverage.counts.filter(x=>x>=cycle).length,p=el('progress');p.max=30;p.value=n;p.style.width='100%';coverageBox.append(el('div','','Quran '+cycle+' · '+n+'/30 distinct Juz'),p);}
+ coverageBox.append(el('strong','',monthlyCoverage.complete+' complete Quran'+(monthlyCoverage.complete===1?'':'s')));root.append(coverageBox);
  const logging=el('label','','Unplanned Juz logging mode ');logging.append(activitySelect);root.append(logging);
  renderReaderTasks();
 }
