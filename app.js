@@ -768,27 +768,55 @@ function undoDailyTask(i,k=dayKey()){
  if(!save()){data.revisions=previous;lastRevision=oldLast;renderReaderTasks();renderDailyPlan();return;}
  renderQuickTrack();renderProgress();if($('quarterDialog').open)updateQuarter();toast('Completion undone');
 }
+function pendingExtras(){
+ const recorded=new Set(data.revisions.filter(isExtraReading).map(r=>r.group));
+ return (data.extraTasks||[]).filter(x=>!recorded.has(x.id));
+}
+function queueExtra(j,a){
+ const id='extra-juz-'+(crypto.randomUUID?.()||Date.now()+'-'+Math.random());
+ const before=data.extraTasks;
+ data.extraTasks=[...(before||[]),{id,j,a,k:dayKey()}];
+ if(!save()){data.extraTasks=before;return false}
+ renderProgress();return true;
+}
+function removeExtra(id){
+ const before=data.extraTasks;
+ data.extraTasks=before.filter(x=>x.id!==id);
+ if(!save()){data.extraTasks=before;return}
+ renderProgress();
+}
+function finishExtra(id){
+ const x=pendingExtras().find(t=>t.id===id);if(!x)return;
+ const k=dayKey(),time=new Date().toISOString(),before=data.revisions,day=data.days[k];
+ const records=range(4).map(q=>({id:id+'-'+q,group:id,j:x.j,q,time,activity:x.a}));
+ data.revisions=[...before,...records];data.days[k]=true;
+ if(!save()){data.revisions=before;if(day===undefined)delete data.days[k];else data.days[k]=day;return}
+ lastRevision={ids:records.map(r=>r.id),label:'Extra '+taskLabel(x.a)+' · Juz '+x.j};
+ renderQuickTrack();renderProgress();toast(lastRevision.label+' saved');
+}
 function renderReaderTasks(){
- const k=dayKey(),ss=dayTaskStatuses(k),overdue=overdueTasks(k);
+ const k=dayKey(),ss=dayTaskStatuses(k),overdue=overdueTasks(k),extras=pendingExtras();
  for(const a of ['manzil','nazirah']){
   const root=$(a==='manzil'?'readerManzil':'readerNazira');if(!root)continue;root.replaceChildren();
-  const old=overdue.filter(x=>x.a===a);root.classList.toggle('has-overdue',old.length>0);root.append(el('span','reader-task-label',taskLabel(a)+(old.length?' · '+old.length+' left':'')));
-  const visible=visibleTaskSlots(ss).filter(v=>v.a===a);
-  for(const x of visible){
-   const b=button('',()=>{if(!x.j){showProgress();return;}if(x.done)undoDailyTask(x.i,k);else markDailyTask(x.i,k);},'reader-task-number '+(x.j?(x.done?'is-done':'is-pending'):'is-unset'));
-   b.type='button';b.append(el('span','task-digit',x.j?String(x.j):'+'));if(x.done)b.append(el('span','task-tick','✓'));
-   b.setAttribute('aria-label',x.j?taskLabel(a)+' Juz '+x.j+(x.done?', completed':', mark completed'):'Set today’s '+taskLabel(a)+' task');
-   if(x.j)b.setAttribute('aria-pressed',String(x.done));b.title=x.j?(x.done?'Completed · tap to undo a task-button completion':'Mark Juz '+x.j+' completed'):'Set today’s tasks';root.append(b);
+  const old=overdue.filter(x=>x.a===a);
+  const row=el('div','task-boxes');
+  root.classList.remove('has-overdue');
+  root.append(el('span','reader-task-label',taskLabel(a)),row);
+  function box(label,action,cls,desc){
+   const b=button('',action,'reader-task-number '+cls);
+   b.type='button';b.append(el('span','task-digit',label));b.title=desc;
+   b.setAttribute('aria-label',desc);row.append(b);
   }
-  if(old.length){
-   const backlog=el('div','reader-overdue-list');backlog.setAttribute('aria-label','Unfinished '+taskLabel(a)+' from previous days');
-   for(const x of old){
-    const b=button('',()=>markDailyTask(x.i,x.k),'reader-task-number is-overdue');
-    b.type='button';b.append(el('span','task-digit',String(x.j)),el('span','overdue-tag','Left'));
-    b.title=taskLabel(a)+' Juz '+x.j+' remaining from '+x.k+' · tap to complete';b.setAttribute('aria-label',b.title);backlog.append(b);
-   }
-   root.append(backlog);
+  for(const x of extras.filter(x=>x.a===a).reverse()){
+   box(String(x.j),()=>finishExtra(x.id),'is-extra'+(x.k<k?' is-overdue':''),'Complete extra '+taskLabel(a)+' Juz '+x.j);
   }
+  const visible=visibleTaskSlots(ss).filter(v=>v.a===a&&!v.done);
+  for(const x of visible.filter(v=>v.j)){
+   box(String(x.j),()=>markDailyTask(x.i,k),'is-pending','Complete '+taskLabel(a)+' Juz '+x.j);
+  }
+  for(const x of old)box(String(x.j),()=>markDailyTask(x.i,x.k),'is-overdue','Complete '+taskLabel(a)+' Juz '+x.j+' from '+x.k);
+  for(const x of visible.filter(v=>!v.j))box('+',()=>{showProgress();document.querySelector('.goal-task-columns')?.scrollIntoView({block:'center'})},'is-unset','Set today’s '+taskLabel(a)+' task');
+  if(!row.childElementCount)root.querySelector('.reader-task-label').hidden=true;
  }
 }
 // Both activities contribute to the same Quran rounds; repeats cannot replace missing Juz.

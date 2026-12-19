@@ -120,7 +120,7 @@ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusShowTools{displa
 #mistakeDialog .heading:active{cursor:grabbing}#mistakeDialog .heading h2{flex:1;min-width:0;margin:0}#markDragHandle{cursor:grab;font-size:26px;line-height:1;padding:6px 10px;touch-action:none;color:#27674d}#mistakeDialog .heading [data-close]{cursor:pointer;touch-action:manipulation}
 #mistakeDialog .mistake-rich-note{max-height:48dvh}#mistakeDialog .actions{flex-wrap:wrap}#mistakeVerseRef{max-width:100%}
 @media(max-height:480px){#mistakeDialog .mistake-rich-note{max-height:38dvh;min-height:90px}}
-</style><script src="pages.js"></script><script src="app.js?v=42"></script><script>
+</style><script src="pages.js"></script><script src="app.js?v=43"></script><script>
 document.getElementById('focusShowTools').onclick=()=>{
  const reader=document.getElementById('reader'),control=document.getElementById('focusRead');
  if(reader.classList.contains('focus-reading')){control.click();control.focus({preventScroll:true});}
@@ -132,7 +132,7 @@ document.getElementById('focusShowTools').onclick=()=>{
 #recDock button,#recPanel,#recBar{pointer-events:auto}
 #recBar{display:flex;flex-direction:column;align-items:stretch;gap:2px;box-sizing:border-box;width:36px;max-width:100%;max-height:calc(100dvh - 10px);overflow:auto;background:#17663e;color:white;border-radius:7px;padding:2px 3px;box-shadow:0 2px 8px #0005}
 #recBar:has(#recMini:not([hidden])){width:52px}
-#recBar #recToggle{writing-mode:vertical-rl;text-orientation:mixed;display:flex;align-items:center;justify-content:center;min-height:74px;white-space:nowrap;overflow-wrap:normal;font-size:13px;padding:5px 2px}
+#recBar #recToggle{writing-mode:vertical-rl;text-orientation:mixed;display:flex;align-items:center;justify-content:center;min-height:60px;white-space:nowrap;overflow-wrap:normal;font-size:13px;padding:5px 2px}
 #recBar:has(#recToggle.recording){background:#b42318}
 #recBar:has(#recToggle.paused){background:#a16207}
 #recToggle,#recDrag{border:0;border-radius:5px;min-height:38px;width:100%;min-width:0;padding:3px 1px;background:transparent;color:white;font-size:11px;font-weight:700;line-height:1.15;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
@@ -176,8 +176,8 @@ document.getElementById('focusShowTools').onclick=()=>{
  /* Compact reader launcher and dedicated recorder screen. */
 #recDock #recBar{width:36px;overflow:visible}
 #recDock #recDrag,#recDock #recMini{display:none!important}
-#recDock #recToggle{display:flex;align-items:center;justify-content:center;writing-mode:horizontal-tb;min-height:78px;padding:3px 1px;touch-action:none;cursor:pointer}
-#recToggle svg{width:24px;height:58px;display:block;flex:none;pointer-events:none}
+#recDock #recToggle{display:flex;align-items:center;justify-content:center;writing-mode:horizontal-tb;min-height:60px;padding:3px 1px;touch-action:none;cursor:pointer}
+#recToggle svg{width:24px;height:46px;display:block;flex:none;pointer-events:none}
 #recDock #recPanel{position:fixed;inset:5px;width:auto;max-width:none;height:auto;max-height:none;box-sizing:border-box;z-index:1;background:#101722;color:#f2f5f8;border:1px solid #334155;border-radius:10px;padding:12px 16px;display:flex;flex-direction:column;overflow:auto;box-shadow:0 0 0 8px #0007}
 #recDock #recPanel[hidden]{display:none!important}
 #recPanel .rec-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -771,9 +771,18 @@ stop.onclick=miniStop.onclick=()=>{if(recorder&&!stop.disabled&&['recording','pa
 #hifzMini{display:inline-flex;align-items:center;gap:7px;margin-inline-start:auto;min-height:28px;padding:2px 9px;border-radius:999px;background:#f1f6ee;border:1px solid #b8d3be;color:#214d3c;font-size:11px;font-weight:800;white-space:nowrap}
 #hifzMini i{width:19px;height:19px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#168d85 0 var(--naz,0%),#8964ce var(--naz,0%) var(--total,0%),#dce5dc var(--total,0%) 100%)}
 #hifzMini i:after{content:"";width:13px;height:13px;background:#f1f6ee;border-radius:50%}
-#reader.hifz-minimal #remainingJuzStrip,#reader.hifz-minimal #readerManzil,#reader.hifz-minimal #readerNazira{display:none!important}
-#reader.hifz-minimal .page-nav{grid-template-columns:minmax(0,1fr);justify-items:center}
-#reader.hifz-minimal .reader-nav-center{grid-column:1}
+#reader.hifz-minimal #remainingJuzStrip{display:none!important}
+#reader .page-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center}
+#reader .reader-task-group{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;width:100%;max-width:240px;min-width:0}
+#readerManzil{--task-color:#7347ae;justify-self:start}
+#readerNazira{--task-color:#087b73;justify-self:end}
+#reader .reader-task-label{font-size:9px;line-height:10px;color:var(--task-color);text-align:center}
+#reader .task-boxes{display:flex;gap:3px;min-width:0;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;justify-content:safe center}
+#reader .task-boxes .reader-task-number{flex:1 0 30px;min-width:30px;max-width:46px;width:auto;height:32px;min-height:32px;padding:0 2px;font-size:18px;border-radius:7px;color:white;background:var(--task-color);border:0;touch-action:manipulation}
+#reader .task-boxes .is-overdue{background:#b91c1c}
+#reader .task-boxes .is-unset{background:white;border:1px dashed var(--task-color);color:var(--task-color)}
+#reader .task-boxes .is-extra:after{content:"+";position:absolute;right:1px;top:0;font-size:10px}
+#reader .task-boxes .reader-task-number:active{filter:brightness(.8)}
 #reader.focus-reading #hifzMini{display:none!important}
 #hifzSheet{position:fixed;inset:auto 0 0;margin:0 auto;width:min(620px,100%);max-width:100%;max-height:78dvh;border-radius:22px 22px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));background:#fbfaf5;overscroll-behavior:contain;box-shadow:0 -12px 50px #12392d35}
 #hifzSheet::backdrop{background:#143c2d4d}
@@ -821,7 +830,7 @@ stop.onclick=miniStop.onclick=()=>{if(recorder&&!stop.disabled&&['recording','pa
 (function(){
 'use strict';
 const reader=$('reader'),progress=$('progress'),modes=['nazirah','manzil'];
-const mini=button('',()=>openSheet(juz,false));mini.id='hifzMini';mini.title='Log extra Juz or view today’s plan';mini.type='button';mini.setAttribute('aria-haspopup','dialog');
+const mini=button('',()=>openSheet(juz,false));mini.id='hifzMini';mini.title='Add extra Juz or view today’s plan';mini.type='button';mini.setAttribute('aria-haspopup','dialog');
 const ring=el('i'),miniText=el('span','','Today');ring.setAttribute('aria-hidden','true');mini.append(ring,miniText);reader.querySelector('.reader-head').append(mini);
 let classic=false;try{classic=localStorage.getItem('hifz-classic-controls-v1')==='1'}catch(e){}
 function applyClassic(){reader.classList.toggle('hifz-minimal',!classic);requestAnimationFrame(sizePage)}
@@ -835,17 +844,12 @@ function miniUpdate(){
  if(document.querySelector('main').inert)return;
  const n=totals(dailyFullLogs(dayKey())),target=goalTotal(),done=n.nazirah+n.manzil;
  ring.style.setProperty('--naz',Math.min(100,n.nazirah/target*100)+'%');ring.style.setProperty('--total',Math.min(100,done/target*100)+'%');
- miniText.textContent='Today '+done+'/'+target+' ＋';mini.setAttribute('aria-label','Log extra Juz or view today’s plan. '+n.nazirah+' Nazira, '+n.manzil+' Manzil, target '+target+' Juz');
+ miniText.textContent='Today '+done+'/'+target+' ＋';mini.setAttribute('aria-label','Add extra Juz or view today’s plan. '+n.nazirah+' Nazira, '+n.manzil+' Manzil, target '+target+' Juz');
 }
 function openSheet(j,detail){selectedJuz=Number(j)||1;selectedMode=activityMode;fromDashboard=detail;renderSheet();if(!sheet.open)sheet.showModal();sheet.scrollTop=0}
-function actionLog(qs,extra=false){
+function actionLog(qs){
  const j=selectedJuz,a=selectedMode,k=dayKey(),time=new Date().toISOString();let records;
- if(extra){
-  const repeat=dailyFullLogs(k).some(x=>Number(x.j)===j&&x.a===a);
-  if(repeat&&!confirm('You already logged '+taskLabel(a)+' for Juz '+j+' today. Add another full reading?'))return;
-  const group='extra-juz-'+(crypto.randomUUID?.()||Date.now()+'-'+Math.random());
-  records=qs.map(q=>({id:group+'-'+q,group,j,q,time,activity:a}));
- }else if(qs.length===4){
+ if(qs.length===4){
   const prior=dailyFullLogs(k).filter(x=>Number(x.j)===j&&x.a===a).length;
   if(prior&&!confirm(taskLabel(a)+' Juz '+j+' is already completed today. Record another reading?'))return;
   const planned=dayTaskStatuses(k).find(x=>x.j===j&&x.a===a&&!x.done);
@@ -854,9 +858,9 @@ function actionLog(qs,extra=false){
  }else{const group=crypto.randomUUID?.()||'hifz-'+Date.now()+'-'+Math.random();records=qs.map(q=>({id:group+'-'+q,group,j,q,time,activity:a}))}
  if(!records.length)return;
  const prev=data.revisions,prevDay=data.days[k],prevLast=lastRevision;
- data.revisions=[...prev,...records];data.days[k]=true;lastRevision={ids:records.map(r=>r.id),label:(extra?'Extra ':'')+taskLabel(a)+' · Juz '+j+(qs.length===4?'':' · Q'+qs.join(', Q'))};
+ data.revisions=[...prev,...records];data.days[k]=true;lastRevision={ids:records.map(r=>r.id),label:taskLabel(a)+' · Juz '+j+(qs.length===4?'':' · Q'+qs.join(', Q'))};
  if(!save()){data.revisions=prev;if(prevDay===undefined)delete data.days[k];else data.days[k]=prevDay;lastRevision=prevLast;return}
- renderQuickTrack();renderProgress();if($('quarterDialog').open)updateQuarter();toast(lastRevision.label+' saved');if(extra||fromDashboard)sheet.close();else renderSheet();
+ renderQuickTrack();renderProgress();if($('quarterDialog').open)updateQuarter();toast(lastRevision.label+' saved');if(fromDashboard)sheet.close();else renderSheet();
 }
 function dashboard(){sheet.close();showProgress();progress.scrollTop=0}
 function renderSheet(){
@@ -869,11 +873,16 @@ function renderSheet(){
  const extraActions=el('div','hifz-mode-select');
  for(const a of modes){
   const add=button('+ '+taskLabel(a),()=>{
-   selectedJuz=Number(extraPick.value);selectedMode=a;actionLog([1,2,3,4],true)
+   const j=Number(extraPick.value);if(queueExtra(j,a)){sheet.close();if(fromDashboard)showReader();toast('Added '+taskLabel(a)+' Juz '+j+' · Tap its box when finished')}
   },a);
   extraActions.append(add);
  }
- extraCard.append(el('h3','','Log extra Juz'),extraPick,extraActions,el('small','','Adds one full Juz to your progress. Your planned tasks stay unchanged.'));
+ extraCard.append(el('h3','','Add extra Juz'),extraPick,extraActions,el('small','','Tap the coloured box beside the page number when you finish.'));
+ for(const x of pendingExtras()){
+  const line=el('div','hifz-task-line');
+  line.append(el('strong','',taskLabel(x.a)+' · Juz '+x.j),button('Remove',()=>{removeExtra(x.id);renderSheet()}));
+  extraCard.append(line);
+ }
  content.append(extraCard);
  const plan=el('section','hifz-card');plan.append(el('h3','','Today’s plan'),el('p','',n.nazirah+'/'+goal.nazirah+' Nazira · '+n.manzil+'/'+goal.manzil+' Manzil'));
  for(const a of modes){const line=el('div','hifz-task-line');line.append(el('strong','',taskLabel(a)));
