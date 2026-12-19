@@ -360,16 +360,15 @@ async function showDrafts(root){
 }
 async function op(method,value){const db=await dbp;return new Promise((resolve,reject)=>{const t=db.transaction('recordings',method==='getAll'?'readonly':'readwrite'),s=t.objectStore('recordings'),q=method==='getAll'?s.getAll():method==='clear'?s.clear():s[method](value);t.oncomplete=()=>resolve(q.result);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error||Error('Storage failed'))})}
 function syncMini(){
- review.hidden=!(playing&&panel.hidden&&!audio.ended);
+ review.hidden=!(playing&&panel.hidden);
  dock.classList.toggle('reviewing',!review.hidden);
- g('recMiniRecording').hidden=!recorder;g('recMiniPlayback').hidden=!playing;g('recMini').hidden=true;toggle.setAttribute('aria-expanded',String(!panel.hidden));g('recRecordTab').setAttribute('aria-pressed',String(recView==='record'));g('recListen').setAttribute('aria-pressed',String(recView==='listen'));layoutRecDock()}function setSpeed(value){playSpeed=Number(value);g('recSpeed').value=g('recMiniSpeed').value=g('reviewSpeed').value=String(playSpeed);audio.defaultPlaybackRate=playSpeed;audio.playbackRate=playSpeed}g('recSpeed').onchange=e=>setSpeed(e.target.value);g('recMiniSpeed').onchange=e=>setSpeed(e.target.value);g('reviewSpeed').onchange=e=>setSpeed(e.target.value);const recSeek=g('recSeek'),recPlayer=g('recPlayer'),recPlayPause=g('recPlayPause');let savedPlaybackDuration=0,finishedPlaybackDuration=0;
+ g('recMiniRecording').hidden=!recorder;g('recMiniPlayback').hidden=!playing;g('recMini').hidden=true;toggle.setAttribute('aria-expanded',String(!panel.hidden));g('recRecordTab').setAttribute('aria-pressed',String(recView==='record'));g('recListen').setAttribute('aria-pressed',String(recView==='listen'));layoutRecDock()}function setSpeed(value){playSpeed=Number(value);g('recSpeed').value=g('recMiniSpeed').value=g('reviewSpeed').value=String(playSpeed);audio.defaultPlaybackRate=playSpeed;audio.playbackRate=playSpeed}g('recSpeed').onchange=e=>setSpeed(e.target.value);g('recMiniSpeed').onchange=e=>setSpeed(e.target.value);g('reviewSpeed').onchange=e=>setSpeed(e.target.value);const recSeek=g('recSeek'),recPlayer=g('recPlayer'),recPlayPause=g('recPlayPause');let savedPlaybackDuration=0;
 function recTimeText(seconds){const n=Math.max(0,Math.floor(Number.isFinite(seconds)?seconds:0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
-function playbackTotal(media,saved,finished){
- if(finished>0)return finished;
- if(Number.isFinite(media)&&media>0&&(!saved||media>=saved*.9))return media;
+function playbackTotal(media,saved){
+ if(Number.isFinite(media)&&media>0&&(!saved||media>=saved*.9||originalPlayback))return media;
  return saved>0?saved:0;
 }
-function recPlaybackDuration(){return playbackTotal(audio.duration,savedPlaybackDuration,finishedPlaybackDuration)}
+function recPlaybackDuration(){return playbackTotal(audio.duration,savedPlaybackDuration)}
 let playbackFrame=0,pendingSeek=null;
 function tickPlayback(){playbackFrame=0;if(!playing||audio.paused||audio.ended)return;syncRecPlayback();playbackFrame=requestAnimationFrame(tickPlayback)}
 function startPlaybackClock(){if(!playbackFrame)playbackFrame=requestAnimationFrame(tickPlayback)}
@@ -433,12 +432,96 @@ document.addEventListener('mistake-opened',e=>{
   }catch(err){markStatus('Could not open this recording.',true)}
  };
 });
-function playRecording(x,canReview,seconds=0){
+// MediaRecorder writes live WebM. Build a temporary duration and seek table
+// from actual packet times. Never overwrite the original IndexedDB recording.
+async function indexedRecBlob(blob){
+ if(!/webm/i.test(blob.type)||blob.size>64*1024*1024)return blob;
+ const data=new Uint8Array(await blob.arrayBuffer()),view=new DataView(data.buffer);
+ const SEG=0x18538067,INFO=0x1549a966,TRACKS=0x1654ae6b,CLUSTER=0x1f43b675;
+ function check(ok){if(!ok)throw Error('Unsupported recording layout')}
+ function element(at){
+  let i=at;
+  function vint(id){
+   const n=Math.clz32(data[i])-23;
+   check(n>=1&&n<=(id?4:8)&&i+n<=data.length);
+   let v=id?data[i]:data[i]&((128>>>(n-1))-1);
+   for(let j=1;j<n;j++)v=v*256+data[i+j];
+   i+=n;
+   return !id&&v===2**(7*n)-1?Infinity:v;
+  }
+  const id=vint(true),size=vint(false);
+  check(size===Infinity||i+size<=data.length);
+  return {at,id,start:i,end:i+size};
+ }
+ function uint(e){
+  check(e.end-e.start<=6);
+  let v=0;for(let i=e.start;i<e.end;i++)v=v*256+data[i];return v;
+ }
+ function bytes(v){return [v>>>24,v>>>16&255,v>>>8&255,v&255]}
+ function header(id,len){check(len<0x0fffffff);return [...bytes(id),...bytes(0x10000000+len)]}
+ const ebml=element(0),seg=element(ebml.end);
+ check(ebml.id===0x1a45dfa3&&seg.id===SEG);
+ let info,tracks,base=0,last=-1,step=20,track=0,offset=0;
+ const clusters=[],points=[];
+ for(let pos=seg.start;pos<data.length;){
+  const e=element(pos);pos=e.end;
+  if(e.id===INFO){
+   for(let i=e.start;i<e.end;){
+    const f=element(i);i=f.end;
+    if(f.id===0x4489)return blob;
+    if(f.id===0x2ad7b1)check(uint(f)===1000000);
+    check(f.id!==0xbf&&i<=e.end);
+   }
+   info=data.subarray(e.start,e.end);
+  }else if(e.id===TRACKS)tracks=data.subarray(e.at,e.end);
+  else if(e.id===CLUSTER){
+   let i=e.start,first=null;
+   while(i<e.end&&i<data.length){
+    const f=element(i);
+    if(e.end===Infinity&&f.id>0xffffff)break;
+    check(f.end<=e.end&&Number.isFinite(f.end));i=f.end;
+    if(f.id===0xe7)base=uint(f);
+    if(f.id!==0xa3&&f.id!==0xa0)continue;
+    let block=f;
+    if(f.id===0xa0){
+     let j=f.start;
+     while(j<f.end){block=element(j);if(block.id===0xa1)break;j=block.end}
+     check(block.id===0xa1&&block.end<=f.end);
+    }
+    const k=block.start;
+    check(data[k]>128&&block.end>=k+4);
+    track=track||data[k]&127;check(track===(data[k]&127));
+    const time=base+view.getInt16(k+1);
+    if(first===null)first=time;
+    if(last>=0&&time>last&&time-last<=120)step=time-last;
+    last=time;
+   }
+   pos=i;
+   if(first!==null)points.push([Math.max(0,first),offset]);
+   clusters.push(new Uint8Array(header(CLUSTER,i-e.start)),data.subarray(e.start,i));offset+=8+i-e.start;
+  }else check([0x114d9b74,0x1254c367,0xec].includes(e.id)&&Number.isFinite(e.end));
+ }
+ check(info&&tracks&&points.length&&last>=0&&points.length<100000);
+ const duration=new Uint8Array(8);new DataView(duration.buffer).setFloat64(0,last+step);
+ const prefix=new Blob([new Uint8Array(header(INFO,info.length+11)),info,new Uint8Array([0x44,0x89,0x88]),duration,tracks]);
+ // Fixed-width cue points keep cluster offsets independent of their values.
+ const cues=new Uint8Array(points.length*19);
+ const start=prefix.size+8+cues.length;
+ points.forEach(([time,relative],i)=>cues.set([0xbb,0x91,0xb3,0x84,...bytes(time),0xb7,0x89,0xf7,0x81,track,0xf1,0x84,...bytes(start+relative)],i*19));
+ return new Blob([data.subarray(0,seg.at),new Uint8Array(header(SEG,start+offset)),prefix,new Uint8Array(header(0x1c53bb6b,cues.length)),cues,...clusters],{type:blob.type});
+}
+let playRequest=0,originalPlayback=null;
+async function playRecording(x,canReview,seconds=0){
+ const request=++playRequest;
+ let source=x.blob;
+ try{source=await indexedRecBlob(x.blob)}catch(e){console.warn('Using original audio',e)}
+ if(request!==playRequest||recorder||opening||start.disabled)return;
+ originalPlayback=source!==x.blob?x.blob:null;
  stampButton.disabled=!canReview;
- playing=x.id;grip.textContent=x.name||('Juz '+x.j+' P '+x.p);savedPlaybackDuration=Number.isFinite(x.durationMs)&&x.durationMs>0?x.durationMs/1000:Math.max(0,Number(x.duration)||0);url=URL.createObjectURL(x.blob);audio.src=url;
+ playing=x.id;grip.textContent=x.name||('Juz '+x.j+' P '+x.p);savedPlaybackDuration=Number.isFinite(x.durationMs)&&x.durationMs>0?x.durationMs/1000:Math.max(0,Number(x.duration)||0);url=URL.createObjectURL(source);audio.preload="auto";audio.src=url;
  pendingSeek=seconds>0?seconds:null;
  if(pendingSeek!==null&&audio.readyState>=1){try{audio.currentTime=pendingSeek;pendingSeek=null}catch(e){}}
- recPlayer.hidden=false;syncRecPlayback();g('recSpeedRow').hidden=false;g('recMark').hidden=!canReview;setSpeed(playSpeed);syncMini();audio.play().catch(e=>{if(playing===x.id)toast('Playback could not start: '+e.message)});
+ recPlayer.hidden=false;syncRecPlayback();g('recSpeedRow').hidden=false;g('recMark').hidden=!canReview;setSpeed(playSpeed);syncMini();audio.play().catch(e=>{if(request===playRequest&&playing===x.id&&e.name!=="AbortError")toast('Playback could not start: '+e.message)});
 }
 function seekReview(seconds){
  if(!playing||recSeek.disabled||!Number.isFinite(seconds))return;
@@ -455,7 +538,7 @@ function syncRecPlayback(){if(!playing)return;const total=recPlaybackDuration(),
  g('reviewClock').textContent=recTimeText(position)+' / '+(total>0?recTimeText(total):'—');
  reviewPlay.textContent=audio.paused?'▶ Play':'Ⅱ Pause';
 }
-function resetRecPlayback(){reviewSeek.max='1';reviewSeek.value='0';reviewSeek.disabled=true;savedPlaybackDuration=0;finishedPlaybackDuration=0;recSeek.max='1';recSeek.value='0';recSeek.disabled=true;g('recElapsed').textContent=g('recTotal').textContent='0:00';recPlayPause.textContent='▶ Play';recPlayPause.setAttribute('aria-label','Play recording');recPlayer.hidden=true}
+function resetRecPlayback(){reviewSeek.max='1';reviewSeek.value='0';reviewSeek.disabled=true;savedPlaybackDuration=0;recSeek.max='1';recSeek.value='0';recSeek.disabled=true;g('recElapsed').textContent=g('recTotal').textContent='0:00';recPlayPause.textContent='▶ Play';recPlayPause.setAttribute('aria-label','Play recording');recPlayer.hidden=true}
 function toggleRecPlayback(){if(!playing)return;if(audio.paused||audio.ended){if(audio.ended){try{audio.currentTime=0}catch(e){}}audio.play().catch(e=>{status.textContent='Playback could not start: '+e.message})}else audio.pause()}
 recPlayPause.onclick=toggleRecPlayback;
 recSeek.oninput=()=>{if(!playing||recSeek.disabled)return;const target=Number(recSeek.value);if(Number.isFinite(target)){try{audio.currentTime=target;g('recElapsed').textContent=recTimeText(target)}catch(e){syncRecPlayback()}}};
@@ -464,9 +547,22 @@ audio.addEventListener('play',startPlaybackClock);
 audio.addEventListener('pause',stopPlaybackClock);
 audio.addEventListener('ended',stopPlaybackClock);
 ['durationchange','timeupdate','seeking','seeked','play','pause','loadeddata','ratechange'].forEach(event=>audio.addEventListener(event,syncRecPlayback));
-audio.addEventListener('ended',()=>{if(playing&&Number.isFinite(audio.currentTime)&&audio.currentTime>0)finishedPlaybackDuration=audio.currentTime;syncRecPlayback();if(panel.hidden)clearAudio();else syncMini()});
-function clearAudio(){stopPlaybackClock();pendingSeek=null;cancelStamp();playing=null;audio.pause();audio.removeAttribute('src');audio.load();resetRecPlayback();g('recSpeedRow').hidden=true;g('recMark').hidden=true;if(url)URL.revokeObjectURL(url);url=null;playing=null;syncMini()}
-async function list(){try{const rows=(await op('getAll')).filter(x=>g('recFilter').value==='all'||((x.edition||'original')===edition&&x.j===juz)).sort((a,b)=>b.time-a.time);const root=g('recList');root.replaceChildren();if(!rows.length)root.textContent='No saved recordings yet.';await showDrafts(root);for(const x of rows){const row=document.createElement('div'),label=document.createElement('div');label.className='rec-name';label.textContent=x.name||('Juz '+x.j+' P '+x.p);const details=document.createElement('div');details.className='rec-detail';details.textContent=new Date(x.time).toLocaleString()+' · '+Math.floor(x.duration/60)+':'+String(x.duration%60).padStart(2,'0')+(recPresets[x.preset]?' · '+recPresets[x.preset].name:'')+((x.edition||'original')!==edition?' · '+(x.edition||'original'):'');row.append(label,details);const b=(title,fn)=>{const n=document.createElement('button');n.textContent=title;n.onclick=fn;row.append(n)};b('Play / review',async()=>{if(recorder||opening||start.disabled){status.textContent='Finish saving the current recording first.';return}clearAudio();const targetEdition=x.edition||'original';if(targetEdition!==edition){try{await switchEdition(targetEdition)}catch(e){}}const canReview=edition===targetEdition&&x.p<=count(x.j);if(canReview)goto(x.j,x.p,false);if(recorder||opening||start.disabled)return;playRecording(x,canReview);});b('Delete',async()=>{if(!confirm('Delete this recording? Quran mistake marks will remain.'))return;try{await op('delete',x.id);if(playing===x.id)clearAudio();await list()}catch(e){status.textContent='Could not delete recording.'}});root.append(row)}}catch(e){status.textContent='Recording storage unavailable.'}}
+audio.addEventListener('ended',()=>{
+ if(!playing||!audio.ended)return;
+ // Seeking to the end should leave both players available for rewind.
+ syncRecPlayback();syncMini();
+});
+audio.addEventListener('error',()=>{
+ if(!playing||!audio.error)return;
+ if(originalPlayback){
+  const old=url;
+  url=URL.createObjectURL(originalPlayback);originalPlayback=null;
+  audio.src=url;URL.revokeObjectURL(old);
+  audio.play().catch(()=>{if(audio.src===url&&playing)toast('Tap Play to retry.')});
+ }else toast('Could not play this recording. Use Download in Listen to keep a copy.');
+});
+function clearAudio(){playRequest++;originalPlayback=null;stopPlaybackClock();pendingSeek=null;cancelStamp();playing=null;audio.pause();audio.removeAttribute('src');audio.load();resetRecPlayback();g('recSpeedRow').hidden=true;g('recMark').hidden=true;if(url)URL.revokeObjectURL(url);url=null;playing=null;syncMini()}
+async function list(){try{const rows=(await op('getAll')).filter(x=>g('recFilter').value==='all'||((x.edition||'original')===edition&&x.j===juz)).sort((a,b)=>b.time-a.time);const root=g('recList');root.replaceChildren();if(!rows.length)root.textContent='No saved recordings yet.';await showDrafts(root);for(const x of rows){const row=document.createElement('div'),label=document.createElement('div');label.className='rec-name';label.textContent=x.name||('Juz '+x.j+' P '+x.p);const details=document.createElement('div');details.className='rec-detail';details.textContent=new Date(x.time).toLocaleString()+' · '+Math.floor(x.duration/60)+':'+String(x.duration%60).padStart(2,'0')+(recPresets[x.preset]?' · '+recPresets[x.preset].name:'')+((x.edition||'original')!==edition?' · '+(x.edition||'original'):'');row.append(label,details);const b=(title,fn)=>{const n=document.createElement('button');n.textContent=title;n.onclick=fn;row.append(n)};b('Play / review',async()=>{if(recorder||opening||start.disabled){status.textContent='Finish saving the current recording first.';return}clearAudio();const targetEdition=x.edition||'original';if(targetEdition!==edition){try{await switchEdition(targetEdition)}catch(e){}}const canReview=edition===targetEdition&&x.p<=count(x.j);if(canReview)goto(x.j,x.p,false);if(recorder||opening||start.disabled)return;playRecording(x,canReview);});b('Download',()=>downloadTake(x.blob,x.name||'Recitation'));b('Delete',async()=>{if(!confirm('Delete this recording? Quran mistake marks will remain.'))return;try{await op('delete',x.id);if(playing===x.id)clearAudio();await list()}catch(e){status.textContent='Could not delete recording.'}});root.append(row)}}catch(e){status.textContent='Recording storage unavailable.'}}
 function minimise(){panel.hidden=true;syncMini();refreshRecWave()}function restore(view=recView){recView=view;panel.hidden=false;g('recRecordView').hidden=view!=='record';g('recListenView').hidden=view!=='listen';g('recHeading').textContent=view==='record'?'New recitation':'Saved recordings';if(view==='record'){g('recName').textContent=(recorder||opening)&&meta?meta.name:'Juz '+juz+' P '+page;g('recHint').textContent=recorder?(recorder.state==='paused'?'Paused':'Recording'):opening?'Preparing microphone…':'Ready to start'}syncMini();refreshRecWave();if(view==='listen')list()}function selectRecView(view){restore(view)}toggle.onclick=()=>{if(!panel.hidden)minimise();else{if(playing&&!recorder)g('recFilter').value='all';restore(playing&&!recorder?'listen':'record')}};g('recRecordTab').onclick=()=>selectRecView('record');g('recListen').onclick=()=>{if(recView!=='listen'||panel.hidden)g('recFilter').value='all';selectRecView('listen')};g('recHide').onclick=minimise;g('recRestore').onclick=()=>restore(playing&&!recorder?'listen':'record');g('recPause').onclick=toggleRecPlayback;g('recPlaybackStop').onclick=clearAudio;g('recFilter').onchange=list;g('recMark').onclick=armStamp;g('recDeleteAll').onclick=async()=>{if(recorder||opening||start.disabled){status.textContent='Finish saving the current recording first.';return}if(!confirm('Permanently delete all saved recordings from all Quran editions on this device? Mistakes and revision progress will remain.'))return;try{await op('clear');clearAudio();await list();status.textContent='All recordings deleted.'}catch(e){status.textContent='Could not delete recordings.'}};
 function elapsed(){return activeMs+(segmentStart===null?0:performance.now()-segmentStart)}
 function closeSegment(){if(segmentStart!==null){activeMs+=performance.now()-segmentStart;segmentStart=null}}
@@ -500,7 +596,7 @@ let recordingIssue='',recEffects=null,recTailTimer=null;
   let ctx,owned=false,source,analyser;
   try{
    ctx=recEffects?.ctx;if(!ctx){ctx=new C();owned=true}
-   source=recEffects?.source||ctx.createMediaStreamSource(input);
+   source=recEffects?.output||ctx.createMediaStreamSource(input);
    analyser=ctx.createAnalyser();analyser.fftSize=2048;source.connect(analyser);
    recWave={ctx,owned,source,analyser,buffer:new Float32Array(analyser.fftSize),peak:0};
    ctx.resume().catch(()=>{});refreshRecWave();
@@ -539,7 +635,14 @@ recPreset.onchange=()=>{try{localStorage.setItem(recPresetKey,recPreset.value)}c
 recNoise.onchange=()=>{recNoiseInfo.hidden=true;try{localStorage.setItem(recNoiseKey,recNoise.checked?'on':'off')}catch(e){}};
 function showNoiseState(requested,input,constrained){const actual=input.getAudioTracks()[0]?.getSettings?.().noiseSuppression;recNoiseInfo.hidden=false;recNoiseInfo.dataset.state=requested&&actual!==true?'warning':'normal';recNoiseInfo.textContent=actual===true?'Noise cancellation active':requested?(actual===false||!constrained?'Noise cancellation unavailable on this microphone/browser':'Noise cancellation requested; browser cannot confirm activation'):(actual===false?'Noise cancellation off':'Noise cancellation not requested');return typeof actual==='boolean'?actual:null;}
 function closeRecEffects(){clearTimeout(recTailTimer);recTailTimer=null;if(!recEffects)return;const fx=recEffects;recEffects=null;try{fx.source?.disconnect()}catch(e){}try{fx.destination?.stream.getTracks().forEach(t=>t.stop())}catch(e){}try{fx.ctx.close().catch(()=>{})}catch(e){}}
-function beginRecEffects(){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;try{const ctx=new C();recEffects={ctx};recEffects.ready=ctx.resume().catch(()=>{})}catch(e){closeRecEffects()}}
+function resumeRecEffects(){
+ const ctx=recEffects?.ctx;
+ if(recorder?.state==='recording'&&ctx&&ctx.state!=='running'&&ctx.state!=='closed'){
+  ctx.resume().catch(()=>{if(recEffects?.ctx===ctx)toast('Audio interrupted. Check the recording meter.')});
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeRecEffects()});
+function beginRecEffects(){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;try{const ctx=new C();recEffects={ctx};ctx.onstatechange=resumeRecEffects;recEffects.ready=ctx.resume().catch(()=>{})}catch(e){closeRecEffects()}}
 async function enhancedRecInput(input,preset){if(!recEffects)throw Error('Audio effects unavailable');const fx=recEffects,ctx=fx.ctx;await fx.ready;if(ctx.state!=='running')throw Error('Audio effects unavailable');const p=recPresets[preset];
 const source=fx.source=ctx.createMediaStreamSource(input),destination=fx.destination=ctx.createMediaStreamDestination(),hp=ctx.createBiquadFilter(),dry=ctx.createGain(),wet=ctx.createGain(),convolver=ctx.createConvolver(),tone=ctx.createBiquadFilter(),sum=ctx.createGain(),limiter=ctx.createDynamicsCompressor();
 hp.type='highpass';hp.frequency.value=75;hp.Q.value=.707;dry.gain.value=1-p.wet;wet.gain.value=p.wet;tone.type='lowpass';tone.frequency.value=5600;tone.Q.value=.707;sum.gain.value=.88;
@@ -547,12 +650,17 @@ limiter.threshold.value=-8;limiter.knee.value=8;limiter.ratio.value=12;limiter.a
 const frames=Math.ceil(ctx.sampleRate*p.seconds),impulse=ctx.createBuffer(2,frames,ctx.sampleRate);let seed=43521;for(let ch=0;ch<2;ch++){const a=impulse.getChannelData(ch);let smooth=0;for(let i=0;i<frames;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const n=seed/2147483648-1;smooth=.62*smooth+.38*n;const t=i/ctx.sampleRate;a[i]=smooth*Math.min(1,t/.018)*Math.exp(-6.91*t/p.seconds)}}convolver.buffer=impulse;
 source.connect(hp);hp.connect(dry);dry.connect(sum);hp.connect(convolver);convolver.connect(tone);tone.connect(wet);wet.connect(sum);
 for(const [seconds,level] of p.taps){const delay=ctx.createDelay(1.1),gain=ctx.createGain();delay.delayTime.value=seconds;gain.gain.value=level;hp.connect(delay);delay.connect(gain);gain.connect(sum)}
-sum.connect(limiter);limiter.connect(destination);return destination.stream;}
+sum.connect(limiter);fx.output=limiter;limiter.connect(destination);return destination.stream;}
 
 async function openRecMic(noise){const preferred={echoCancellation:false,noiseSuppression:noise,autoGainControl:false},isConstraintError=e=>['OverconstrainedError','ConstraintNotSatisfiedError','NotSupportedError','TypeError'].includes(e.name);try{return {input:await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},sampleRate:{ideal:48000},...preferred}}),constrained:true}}catch(e){if(!isConstraintError(e))throw e;try{return {input:await navigator.mediaDevices.getUserMedia({audio:preferred}),constrained:true}}catch(e){if(!isConstraintError(e))throw e;return {input:await navigator.mediaDevices.getUserMedia({audio:true}),constrained:false}}}}
 function makeRec(input){const options={audioBitsPerSecond:128000};const mime=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported?.(t));if(mime)options.mimeType=mime;try{return new MediaRecorder(input,options)}catch(e){return new MediaRecorder(input)}}
 function interruptRecording(message){if(!recorder||recorder.state==='inactive')return;recordingIssue=message;try{recorder.stop();closeSegment();enableRecordingControls(false);markRecSaving();status.textContent='Saving interrupted recording…';g('recMiniTime').textContent='Saving…'}catch(e){status.textContent=message;restore()}}
-start.onclick=async()=>{if(opening||recorder||start.disabled)return;opening=true;start.disabled=true;recPreset.disabled=recNoise.disabled=true;recNoiseInfo.hidden=true;const selectedPreset=Object.hasOwn(recPresets,recPreset.value)?recPreset.value:recDefaultPreset,selectedNoise=recNoise.checked,origin={j:juz,p:page,edition,name:'Juz '+juz+' P '+page};g('recName').textContent=origin.name;g('recHint').textContent='Preparing microphone…';beginRecEffects();try{if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Recording is not supported in this browser.');await dbp;const mic=await openRecMic(selectedNoise);stream=mic.input;const noiseActive=showNoiseState(selectedNoise,stream,mic.constrained);clearAudio();chunks=[];chunkSequence=0;chunkWrites=new Set();failedChunks=new Map();storageWarning='';activeMs=0;segmentStart=null;recordingIssue='';meta={id:crypto.randomUUID(),...origin,time:Date.now(),preset:selectedPreset,noiseSuppression:noiseActive};let recordingInput;try{recordingInput=await enhancedRecInput(stream,selectedPreset);recorder=makeRec(recordingInput)}catch(e){closeRecEffects();meta.preset=null;recordingIssue='Sound effect unavailable; saved without enhancement.';recorder=makeRec(stream)}recorder.ondataavailable=e=>{if(e.data.size&&!discardTake)writeChunk(e.data)};recorder.onerror=e=>{recordingIssue='Recording interrupted: '+(e.error?.message||'microphone or browser error');interruptRecording(recordingIssue)};stream.getAudioTracks().forEach(t=>t.addEventListener('ended',()=>interruptRecording('Microphone disconnected.')));recorder.onstop=async()=>{
+start.onclick=async()=>{if(opening||recorder||start.disabled)return;opening=true;start.disabled=true;recPreset.disabled=recNoise.disabled=true;recNoiseInfo.hidden=true;const selectedPreset=Object.hasOwn(recPresets,recPreset.value)?recPreset.value:recDefaultPreset,selectedNoise=recNoise.checked,origin={j:juz,p:page,edition,name:'Juz '+juz+' P '+page};g('recName').textContent=origin.name;g('recHint').textContent='Preparing microphone…';beginRecEffects();try{if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Recording is not supported in this browser.');await dbp;const mic=await openRecMic(selectedNoise);stream=mic.input;const noiseActive=showNoiseState(selectedNoise,stream,mic.constrained);clearAudio();chunks=[];chunkSequence=0;chunkWrites=new Set();failedChunks=new Map();storageWarning='';activeMs=0;segmentStart=null;recordingIssue='';meta={id:crypto.randomUUID(),...origin,time:Date.now(),preset:selectedPreset,noiseSuppression:noiseActive};let recordingInput;try{recordingInput=await enhancedRecInput(stream,selectedPreset);recorder=makeRec(recordingInput)}catch(e){closeRecEffects();meta.preset=null;recordingIssue='Sound effect unavailable; saved without enhancement.';recorder=makeRec(stream)}recorder.onresume=resumeRecEffects;recorder.ondataavailable=e=>{if(e.data.size&&!discardTake)writeChunk(e.data)};recorder.onerror=e=>{recordingIssue='Recording interrupted: '+(e.error?.message||'microphone or browser error');interruptRecording(recordingIssue)};stream.getAudioTracks().forEach(t=>{
+ t.addEventListener('ended',()=>interruptRecording('Microphone disconnected.'));
+ t.addEventListener('mute',()=>{if(recorder?.state==='recording'&&stream?.getAudioTracks().includes(t)){
+  recordingIssue='Microphone interrupted. Some audio may be missing.';toast(recordingIssue);
+ }});
+});recorder.onstop=async()=>{
  savingTake=true;closeSegment();clearInterval(timer);releaseRecWake();
  const info={...meta,durationMs:activeMs,updated:Date.now(),mime:recorder.mimeType||'audio/webm'},issue=recordingIssue;
  const discard=discardTake;discardTake=false;recorder=null;closeRecEffects();stream?.getTracks().forEach(t=>t.stop());stream=null;resetRecordingControls();
