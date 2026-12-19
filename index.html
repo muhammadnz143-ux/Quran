@@ -120,7 +120,7 @@ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusShowTools{displa
 #mistakeDialog .heading:active{cursor:grabbing}#mistakeDialog .heading h2{flex:1;min-width:0;margin:0}#markDragHandle{cursor:grab;font-size:26px;line-height:1;padding:6px 10px;touch-action:none;color:#27674d}#mistakeDialog .heading [data-close]{cursor:pointer;touch-action:manipulation}
 #mistakeDialog .mistake-rich-note{max-height:48dvh}#mistakeDialog .actions{flex-wrap:wrap}#mistakeVerseRef{max-width:100%}
 @media(max-height:480px){#mistakeDialog .mistake-rich-note{max-height:38dvh;min-height:90px}}
-</style><script src="pages.js"></script><script src="app.js?v=41"></script><script>
+</style><script src="pages.js"></script><script src="app.js?v=42"></script><script>
 document.getElementById('focusShowTools').onclick=()=>{
  const reader=document.getElementById('reader'),control=document.getElementById('focusRead');
  if(reader.classList.contains('focus-reading')){control.click();control.focus({preventScroll:true});}
@@ -783,6 +783,9 @@ stop.onclick=miniStop.onclick=()=>{if(recorder&&!stop.disabled&&['recording','pa
 .hifz-card h2,.hifz-card h3,.hifz-card p{margin:0}
 .hifz-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .hifz-actions button{white-space:normal;min-height:38px}
+#hifzSheet .hifz-card:first-child .hifz-mode-select button{color:white;background:#087e79;min-height:44px;font-weight:bold}
+#hifzSheet .hifz-card:first-child .hifz-mode-select button.manzil{background:#7048ae}
+#dailyPlan .extra-juz-btn{margin-inline-start:6px;padding:5px 8px;color:#075b58;background:#e3f5ed;font-size:13px;white-space:nowrap}
 .hifz-mode-select{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .hifz-mode-select button[aria-pressed="true"].nazirah{background:#087e79;color:white}
 .hifz-mode-select button[aria-pressed="true"].manzil{background:#7652bd;color:white}
@@ -818,7 +821,7 @@ stop.onclick=miniStop.onclick=()=>{if(recorder&&!stop.disabled&&['recording','pa
 (function(){
 'use strict';
 const reader=$('reader'),progress=$('progress'),modes=['nazirah','manzil'];
-const mini=button('',()=>openSheet(juz,false));mini.id='hifzMini';mini.type='button';mini.setAttribute('aria-haspopup','dialog');
+const mini=button('',()=>openSheet(juz,false));mini.id='hifzMini';mini.title='Log extra Juz or view today’s plan';mini.type='button';mini.setAttribute('aria-haspopup','dialog');
 const ring=el('i'),miniText=el('span','','Today');ring.setAttribute('aria-hidden','true');mini.append(ring,miniText);reader.querySelector('.reader-head').append(mini);
 let classic=false;try{classic=localStorage.getItem('hifz-classic-controls-v1')==='1'}catch(e){}
 function applyClassic(){reader.classList.toggle('hifz-minimal',!classic);requestAnimationFrame(sizePage)}
@@ -832,12 +835,17 @@ function miniUpdate(){
  if(document.querySelector('main').inert)return;
  const n=totals(dailyFullLogs(dayKey())),target=goalTotal(),done=n.nazirah+n.manzil;
  ring.style.setProperty('--naz',Math.min(100,n.nazirah/target*100)+'%');ring.style.setProperty('--total',Math.min(100,done/target*100)+'%');
- miniText.textContent='Today '+done+'/'+target+' Juz';mini.setAttribute('aria-label','Hifz tracker: '+n.nazirah+' Nazira, '+n.manzil+' Manzil, target '+target+' Juz');
+ miniText.textContent='Today '+done+'/'+target+' ＋';mini.setAttribute('aria-label','Log extra Juz or view today’s plan. '+n.nazirah+' Nazira, '+n.manzil+' Manzil, target '+target+' Juz');
 }
-function openSheet(j,detail){selectedJuz=Number(j)||1;selectedMode=activityMode;fromDashboard=detail;renderSheet();if(!sheet.open)sheet.showModal()}
-function actionLog(qs){
+function openSheet(j,detail){selectedJuz=Number(j)||1;selectedMode=activityMode;fromDashboard=detail;renderSheet();if(!sheet.open)sheet.showModal();sheet.scrollTop=0}
+function actionLog(qs,extra=false){
  const j=selectedJuz,a=selectedMode,k=dayKey(),time=new Date().toISOString();let records;
- if(qs.length===4){
+ if(extra){
+  const repeat=dailyFullLogs(k).some(x=>Number(x.j)===j&&x.a===a);
+  if(repeat&&!confirm('You already logged '+taskLabel(a)+' for Juz '+j+' today. Add another full reading?'))return;
+  const group='extra-juz-'+(crypto.randomUUID?.()||Date.now()+'-'+Math.random());
+  records=qs.map(q=>({id:group+'-'+q,group,j,q,time,activity:a}));
+ }else if(qs.length===4){
   const prior=dailyFullLogs(k).filter(x=>Number(x.j)===j&&x.a===a).length;
   if(prior&&!confirm(taskLabel(a)+' Juz '+j+' is already completed today. Record another reading?'))return;
   const planned=dayTaskStatuses(k).find(x=>x.j===j&&x.a===a&&!x.done);
@@ -846,14 +854,27 @@ function actionLog(qs){
  }else{const group=crypto.randomUUID?.()||'hifz-'+Date.now()+'-'+Math.random();records=qs.map(q=>({id:group+'-'+q,group,j,q,time,activity:a}))}
  if(!records.length)return;
  const prev=data.revisions,prevDay=data.days[k],prevLast=lastRevision;
- data.revisions=[...prev,...records];data.days[k]=true;lastRevision={ids:records.map(r=>r.id),label:taskLabel(a)+' · Juz '+j+(qs.length===4?'':' · Q'+qs.join(', Q'))};
+ data.revisions=[...prev,...records];data.days[k]=true;lastRevision={ids:records.map(r=>r.id),label:(extra?'Extra ':'')+taskLabel(a)+' · Juz '+j+(qs.length===4?'':' · Q'+qs.join(', Q'))};
  if(!save()){data.revisions=prev;if(prevDay===undefined)delete data.days[k];else data.days[k]=prevDay;lastRevision=prevLast;return}
- renderQuickTrack();renderProgress();if($('quarterDialog').open)updateQuarter();toast(lastRevision.label+' saved');if(fromDashboard)sheet.close();else renderSheet();
+ renderQuickTrack();renderProgress();if($('quarterDialog').open)updateQuarter();toast(lastRevision.label+' saved');if(extra||fromDashboard)sheet.close();else renderSheet();
 }
 function dashboard(){sheet.close();showProgress();progress.scrollTop=0}
 function renderSheet(){
  title.textContent=fromDashboard?'Juz '+selectedJuz+' · tracking':'Today’s Hifz';content.replaceChildren();
  const goal=dailyGoal(),today=dayKey(),n=totals(dailyFullLogs(today));
+ const extraCard=el('section','hifz-card');
+ const extraPick=el('select');extraPick.setAttribute('aria-label','Extra Juz number');
+ for(const j of range(30)){const o=el('option','','Juz '+j);o.value=j;extraPick.append(o)}
+ extraPick.value=selectedJuz;
+ const extraActions=el('div','hifz-mode-select');
+ for(const a of modes){
+  const add=button('+ '+taskLabel(a),()=>{
+   selectedJuz=Number(extraPick.value);selectedMode=a;actionLog([1,2,3,4],true)
+  },a);
+  extraActions.append(add);
+ }
+ extraCard.append(el('h3','','Log extra Juz'),extraPick,extraActions,el('small','','Adds one full Juz to your progress. Your planned tasks stay unchanged.'));
+ content.append(extraCard);
  const plan=el('section','hifz-card');plan.append(el('h3','','Today’s plan'),el('p','',n.nazirah+'/'+goal.nazirah+' Nazira · '+n.manzil+'/'+goal.manzil+' Manzil'));
  for(const a of modes){const line=el('div','hifz-task-line');line.append(el('strong','',taskLabel(a)));
   for(const x of visibleTaskSlots(dayTaskStatuses(today)).filter(x=>x.a===a)){const b=button(x.j?'Juz '+x.j+(x.done?' ✓':' · Done'):'Set task +',()=>{if(!x.j){dashboard();return}if(x.done)undoDailyTask(x.i,today);else markDailyTask(x.i,today);renderSheet()},a+(x.done?' is-done':''));line.append(b)}plan.append(line)}
@@ -870,7 +891,7 @@ function renderSheet(){
 }
 function historyGroups(){
  const map=new Map();for(const r of data.revisions){const a=activityOf(r),j=Number(r.j),q=Number(r.q);if(!modes.includes(a)||j<1||j>30||q<1||q>4||!Number.isFinite(Date.parse(r.time)))continue;
-  const k=[a,j,r.group||r.id||r.time].join('|');let g=map.get(k);if(!g){g={a,j,qs:[],time:r.time};map.set(k,g)}g.qs.push(q);if(Date.parse(r.time)>Date.parse(g.time))g.time=r.time;
+  const k=[a,j,r.group||r.id||r.time].join('|');let g=map.get(k);if(!g){g={a,j,qs:[],time:r.time,extra:isExtraReading(r)};map.set(k,g)}g.qs.push(q);if(Date.parse(r.time)>Date.parse(g.time))g.time=r.time;
  }return [...map.values()].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
 }
 function renderHistory(root){
@@ -880,7 +901,7 @@ function renderHistory(root){
  for(const j of [0,...range(30)]){const o=el('option','',j?'Juz '+j:'All 30 Juz');o.value=j?String(j):'all';juzSelect.append(o)}mode.value=historyMode;juzSelect.value=historyJuz;
  mode.onchange=()=>{historyMode=mode.value;historyLimit=30;renderHistory(root)};juzSelect.onchange=()=>{historyJuz=juzSelect.value;historyLimit=30;renderHistory(root)};filters.append(mode,juzSelect);root.append(filters);
  const rows=historyGroups().filter(g=>(historyMode==='all'||g.a===historyMode)&&(historyJuz==='all'||g.j===Number(historyJuz)));root.append(el('small','',rows.length+' saved entries'));
- for(const g of rows.slice(0,historyLimit)){const qs=[...new Set(g.qs)].sort((a,b)=>a-b),row=el('div','hifz-record'),desc=el('div');desc.append(el('strong','',taskLabel(g.a)+' · '+(qs.length===4?'Whole Juz':'Quarter '+qs.join(', '))),el('small','',new Date(g.time).toLocaleString()));row.append(el('span','hifz-record-juz '+g.a,String(g.j)),desc,button('Read',()=>goto(g.j,positionsForEdition()[g.j]||1)));root.append(row)}
+ for(const g of rows.slice(0,historyLimit)){const qs=[...new Set(g.qs)].sort((a,b)=>a-b),row=el('div','hifz-record'),desc=el('div');desc.append(el('strong','',(g.extra?'Extra ':'')+taskLabel(g.a)+' · '+(qs.length===4?'Whole Juz':'Quarter '+qs.join(', '))),el('small','',new Date(g.time).toLocaleString()));row.append(el('span','hifz-record-juz '+g.a,String(g.j)),desc,button('Read',()=>goto(g.j,positionsForEdition()[g.j]||1)));root.append(row)}
  if(!rows.length)root.append(el('p','','No saved entries match these filters.'));if(rows.length>historyLimit)root.append(button('Show more',()=>{historyLimit+=30;renderHistory(root)}));
 }
 function decorateDashboard(){
@@ -888,6 +909,8 @@ function decorateDashboard(){
  const goal=dailyGoal(),logs=dailyFullLogs(dayKey()),n=totals(logs),recent=tenDayLogs(),distinct=new Set(recent.map(x=>Number(x.j))).size;
  const hero=el('section','hifz-dash-hero');hero.append(el('span','hifz-eyebrow','Read · Revise · Reflect'),el('h2','','My Hifz journey'),el('p','',new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})));
  const grid=el('div','hifz-hero-grid');for(const [v,label] of [[logs.length+'/'+goalTotal(),'Today’s Juz'],[distinct+'/30','Distinct Juz · 10 days'],[String(data.marks.filter(markInEdition).length),'Saved mistakes']]){const stat=el('div','hifz-hero-stat');stat.append(el('strong','',v),el('small','',label));grid.append(stat)}hero.append(grid,el('small','','Nazira '+n.nazirah+'/'+goal.nazirah+' · Manzil '+n.manzil+'/'+goal.manzil+' · Last 10 days '+recent.length+'/'+goalTotal()*10));root.prepend(hero);
+ const tasks=root.querySelector('.goal-task-columns h2');
+ if(tasks)tasks.append(button('+ Extra Juz',()=>openSheet(juz,true),'extra-juz-btn'));
  const figure=root.querySelector('.weekly-figure');if(figure){figure.append(el('p','small','Tap any Juz to inspect or record it. Completed Juz move right; repeats stay recorded without inflating distinct coverage.'));for(const tile of figure.querySelectorAll('[data-week-juz]')){tile.setAttribute('role','button');tile.tabIndex=0;const activate=()=>openSheet(Number(tile.dataset.weekJuz),true);tile.onclick=activate;tile.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activate()}}}}
  const history=el('section','hifz-card');history.id='hifzHistory';renderHistory(history);root.append(history);
  const strength=el('section','hifz-card');strength.append(el('h2','','Mistake review map'),el('p','small','Saved mistake marks in this Quran edition. No marks does not prove memorisation strength.'));

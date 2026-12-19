@@ -728,7 +728,8 @@ function dayTaskSlots(k,plans=data.dailyPlans||{}){
 }
 function dailyFullLogs(k,logs=data.revisions){return fullJuzLogs(logs.filter(r=>dayKey(new Date(r.time))===k));}
 // Late task completions are assigned to their original plan date, but retain their actual reading timestamp.
-function taskLogDay(r){return /^carry-task-(\d{4}-\d{2}-\d{2})-/.exec(r.group||'')?.[1]||dayKey(new Date(r.time));}
+function isExtraReading(r){return String(r.group||'').startsWith('extra-juz-')}
+function taskLogDay(r){if(isExtraReading(r))return null;return /^carry-task-(\d{4}-\d{2}-\d{2})-/.exec(r.group||'')?.[1]||dayKey(new Date(r.time));}
 function plannedFullLogs(k,logs=data.revisions){return fullJuzLogs(logs.filter(r=>taskLogDay(r)===k));}
 function dayTaskStatuses(k,plans=data.dailyPlans||{},logs=data.revisions){
  const pool=plannedFullLogs(k,logs),seen=new Map();
