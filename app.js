@@ -709,7 +709,18 @@ function fullJuzLogs(rs){
  return [...groups.values()].flatMap(g=>Array.from({length:Math.min(...g.q)},()=>({j:g.j,a:g.a})));
 }
 // Daily task badges and the Progress page share the same dated quarter records.
-function dailyGoal(){const g=data.dailyTarget,n=Number(g?.nazirah),m=Number(g?.manzil);return Number.isInteger(n)&&Number.isInteger(m)&&n>=0&&n<=3&&m>=0&&m<=3&&n+m>0?{nazirah:n,manzil:m}:{nazirah:3,manzil:1};}
+function tenDayStart(now=new Date()){
+ return dayKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()-9));
+}
+function tenDayLogs(now=new Date()){
+ const start=tenDayStart(now),end=dayKey(now);
+ return fullJuzLogs(data.revisions.filter(r=>{const k=dayKey(new Date(r.time));return k>=start&&k<=end}));
+}
+function dailyGoal(){
+ const g=data.dailyTarget;
+ // Replace the former 3+1 preset until the user explicitly saves a new split.
+ if(g?.nazirah===3 && g.manzil===1 && !g.customSplit)return {nazirah:2,manzil:1};
+ const n=Number(g?.nazirah),m=Number(g?.manzil);return Number.isInteger(n)&&Number.isInteger(m)&&n>=0&&n<=3&&m>=0&&m<=3&&n+m>0?{nazirah:n,manzil:m}:{nazirah:2,manzil:1};}
 function goalTotal(){const g=dailyGoal();return g.nazirah+g.manzil;}
 function visibleTaskSlots(rows){const goal=dailyGoal();return ['nazirah','manzil'].flatMap(a=>{const all=rows.filter(x=>x.a===a),selected=all.filter(x=>x.j);return [...selected,...all.filter(x=>!x.j).slice(0,Math.max(0,goal[a]-selected.length))].sort((x,y)=>x.i-y.i);});}
 function dayTaskSlots(k,plans=data.dailyPlans||{}){
@@ -784,12 +795,12 @@ function quranCoverage(rows,target){
  const counts=range(30).map(j=>rows.filter(r=>Number(r.j)===j).length);
  return {counts,credited:counts.reduce((sum,n)=>sum+Math.min(n,target),0),complete:Math.min(...counts)};
 }
-function renderWeekFigure(rows,oldTiles){
+function renderTenDayFigure(rows,oldTiles){
  const map=new Map(range(30).map(j=>[j,{j,n:0,m:0}]));
  for(const r of rows){const x=map.get(Number(r.j));if(x){if(r.a==='nazirah')x.n++;else if(r.a==='manzil')x.m++;}}
  const pending=[...map.values()].filter(x=>x.n+x.m===0),done=[...map.values()].filter(x=>x.n+x.m>0);
  const figure=el('section','weekly-figure'),head=el('div','weekly-figure-head'),info=el('div');
- info.append(el('h2','','Your weekly Quran'),el('p','',done.length+' of 30 distinct Juz completed · '+rows.length+' total readings / revisions'));
+ info.append(el('h2','','Quran coverage · Last 10 days'),el('p','',done.length+' of 30 distinct Juz completed · '+rows.length+' total readings / revisions'));
  head.append(info,el('strong','weekly-percent',Math.round(done.length/30*100)+'%'));figure.append(head);
  const bar=el('div','weekly-cover-track'),fill=el('div');fill.style.width=done.length/30*100+'%';bar.append(fill);figure.append(bar);
  const layout=el('div','weekly-journey');
@@ -806,18 +817,18 @@ function renderDailyPlan(){
  const oldTiles=new Map([...root.querySelectorAll('[data-week-juz]')].map(t=>[t.dataset.weekJuz,{rect:t.getBoundingClientRect(),side:t.dataset.side}]));
  if(!root.isConnected)$('progress').querySelector('.heading').after(root);
  root.replaceChildren();root.style.cssText='display:grid;gap:12px;margin:12px 0';
- const logs=data.revisions, plans=data.dailyPlans||{}, now=new Date(), week=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7), month=new Date(now.getFullYear(),now.getMonth(),1);
+ const logs=data.revisions, plans=data.dailyPlans||{}, now=new Date(), month=new Date(now.getFullYear(),now.getMonth(),1);
  const forDay=k=>dailyFullLogs(k,logs);
  const slots=k=>dayTaskSlots(k,plans);
  const goal=dailyGoal(), daily=goalTotal(), monthDays=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
  const statuses=k=>dayTaskStatuses(k,plans,logs);
  const counts=rows=>['nazirah','manzil'].map(a=>rows.filter(x=>x.a===a).length);
- const goalBox=el('section','goal-box'),goalInfo=el('div');goalInfo.append(el('h2','','Set daily target'),el('p','',daily+' Juz per day · '+(daily*7)+' per week · '+(daily*monthDays)+' this month'));
+ const goalBox=el('section','goal-box'),goalInfo=el('div');goalInfo.append(el('h2','','Set daily target'),el('p','',daily+' Juz per day · '+(daily*10)+' in 10 days · '+(daily*monthDays)+' this month'));
  const control=el('div','goal-controls'),inputs={};
  for(const a of ['nazirah','manzil']){const label=el('label','goal-field '+a);label.append(el('span','',taskLabel(a)));const select=el('select');select.setAttribute('aria-label',taskLabel(a)+' Juz per day');for(let n=0;n<=3;n++){const o=el('option','',String(n));o.value=n;select.append(o);}select.value=goal[a];inputs[a]=select;label.append(select);control.append(label);}
- control.append(button('Save target',()=>{const next={nazirah:Number(inputs.nazirah.value),manzil:Number(inputs.manzil.value)};if(next.nazirah+next.manzil===0){toast('Choose at least one Juz per day.');return;}const old=data.dailyTarget;data.dailyTarget=next;if(!save()){if(old===undefined)delete data.dailyTarget;else data.dailyTarget=old;return;}renderProgress();toast('Daily target saved');},'primary'));goalBox.append(goalInfo,control);root.append(goalBox);
+ control.append(button('Save target',()=>{const next={customSplit:true,nazirah:Number(inputs.nazirah.value),manzil:Number(inputs.manzil.value)};if(next.nazirah+next.manzil===0){toast('Choose at least one Juz per day.');return;}const old=data.dailyTarget;data.dailyTarget=next;if(!save()){if(old===undefined)delete data.dailyTarget;else data.dailyTarget=old;return;}renderProgress();toast('Daily target saved');},'primary'));goalBox.append(goalInfo,control);root.append(goalBox);
  const charts=el('div','goal-charts');
- for(const [label,start,days] of [['Today',today,1],['This week',dayKey(week),7],['This month',dayKey(month),monthDays]]){
+ for(const [label,start,days] of [['Today',today,1],['Last 10 days',tenDayStart(now),10],['This month',dayKey(month),monthDays]]){
    const rows=fullJuzLogs(logs.filter(r=>{const k=dayKey(new Date(r.time));return k>=start&&k<=today})),ns=counts(rows),actual=rows.length,total=daily*days;
    const remaining=Math.max(0,total-actual),percent=Math.round(100*Math.min(actual,total)/total);
    const c=el('div','goal-card'),ring=el('div','goal-ring'),nazPct=Math.min(100,100*ns[0]/total),manPct=Math.min(100,nazPct+100*ns[1]/total);
@@ -828,9 +839,7 @@ function renderDailyPlan(){
    charts.append(c);
  }
  root.append(charts);
- const weekRows=fullJuzLogs(logs.filter(r=>{const k=dayKey(new Date(r.time));return k>=dayKey(week)&&k<=today}));
- root.append(renderWeekFigure(weekRows,oldTiles));
- const taskColumns=el('div','goal-task-columns'),todayCol=el('section'),historyCol=el('section');for(const col of [todayCol,historyCol])col.style.cssText='display:grid;gap:8px;min-width:0;overflow-wrap:anywhere';taskColumns.append(todayCol,historyCol);root.append(taskColumns);todayCol.append(el('h2','','Today’s tasks'));
+ const taskColumns=el('div','goal-task-columns'),todayCol=el('section'),historyCol=el('section');for(const col of [todayCol,historyCol])col.style.cssText='display:grid;gap:8px;min-width:0;overflow-wrap:anywhere';taskColumns.append(todayCol,historyCol);root.append(taskColumns);todayCol.append(el('h2','','Daily tasks'));
  const status=statuses(today),planned=status.filter(x=>x.j).length;todayCol.append(el('strong','',status.filter(x=>x.done).length+'/'+planned+' selected tasks completed'),el('small','','Select '+goal.nazirah+' Nazira and '+goal.manzil+' Manzil Juz. Existing selected tasks are kept when you change the target.'));
  visibleTaskSlots(status).forEach(x=>{const i=x.i;const row=el('div');row.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';const sel=el('select');sel.setAttribute('aria-label',taskLabel(x.a)+' task '+(i>=4?3:i%2+1));for(const j of [0,...range(30)]){const o=el('option','',j?'Juz '+j:'Select Juz');o.value=j;sel.append(o)}sel.value=x.j;sel.onchange=()=>{const p=(data.dailyPlans??={});const before=p[today];const v=slots(today).map(t=>t.j);v[i]=Number(sel.value);p[today]=v;if(!save()){if(before===undefined)delete p[today];else p[today]=before;}renderDailyPlan();renderReaderTasks()};const b=button(x.done?'Completed ✓':'Mark completed',()=>markDailyTask(i,today),x.done?'daily-plan-done':'');b.disabled=!x.j||x.done;row.append(el('strong','',taskLabel(x.a)),sel,b);todayCol.append(row)});
  historyCol.append(el('h2','','Previous three days'));
@@ -850,6 +859,7 @@ function renderDailyPlan(){
   }
   historyCol.append(box);
  }
+ root.append(renderTenDayFigure(tenDayLogs(now),oldTiles));
  const monthlyRows=fullJuzLogs(logs.filter(r=>{const k=dayKey(new Date(r.time));return k>=dayKey(month)&&k<=today})),monthlyCoverage=quranCoverage(monthlyRows,Math.max(1,Math.ceil(daily*monthDays/30)));
  const coverageBox=el('section','goal-coverage');coverageBox.append(el('h2','','Monthly Quran coverage'),el('small','','Distinct Juz per complete Quran · independent of activity target'));
  for(let cycle=1;cycle<=Math.max(1,Math.ceil(daily*monthDays/30));cycle++){const n=monthlyCoverage.counts.filter(x=>x>=cycle).length,p=el('progress');p.max=30;p.value=n;p.style.width='100%';coverageBox.append(el('div','','Quran '+cycle+' · '+n+'/30 distinct Juz'),p);}
