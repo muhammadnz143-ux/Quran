@@ -229,6 +229,7 @@ document.getElementById('focusShowTools').onclick=()=>{
 #recDock #recToggle.recording:not(.paused)::before{content:"✦";top:1px;right:-4px;font-size:18px}
 #recDock #recToggle.recording:not(.paused)::after{content:"✧";bottom:5px;left:-4px;font-size:17px;animation-delay:-1.7s}
 #recDock #recToggle.paused{color:#fff;background:#a16207}
+#recDock #recToggle.silent{outline:4px solid #ffbc24!important}
 #recDock #recToggle.saving{color:#fff;background:#475569;animation:none}
 @keyframes recMicShimmer{0%,100%{background-position:0% 0%;box-shadow:0 0 8px #fa5f9a,0 0 14px #fa5f9a55,inset 0 0 0 1px #fff9}50%{background-position:100% 100%;box-shadow:0 0 12px #5ee9e1,0 0 20px #5ee9e166,inset 0 0 0 1px #fff9}}
 @keyframes recStarTwinkle{0%,100%{transform:scale(.65) rotate(-10deg);opacity:.5}50%{transform:scale(1.05) rotate(10deg);opacity:1}}
@@ -364,7 +365,8 @@ function syncMini(){
  g('recMiniRecording').hidden=!recorder;g('recMiniPlayback').hidden=!playing;g('recMini').hidden=true;toggle.setAttribute('aria-expanded',String(!panel.hidden));g('recRecordTab').setAttribute('aria-pressed',String(recView==='record'));g('recListen').setAttribute('aria-pressed',String(recView==='listen'));layoutRecDock()}function setSpeed(value){playSpeed=Number(value);g('recSpeed').value=g('recMiniSpeed').value=g('reviewSpeed').value=String(playSpeed);audio.defaultPlaybackRate=playSpeed;audio.playbackRate=playSpeed}g('recSpeed').onchange=e=>setSpeed(e.target.value);g('recMiniSpeed').onchange=e=>setSpeed(e.target.value);g('reviewSpeed').onchange=e=>setSpeed(e.target.value);const recSeek=g('recSeek'),recPlayer=g('recPlayer'),recPlayPause=g('recPlayPause');let savedPlaybackDuration=0;
 function recTimeText(seconds){const n=Math.max(0,Math.floor(Number.isFinite(seconds)?seconds:0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
 function playbackTotal(media,saved){
- if(Number.isFinite(media)&&media>0&&(!saved||media>=saved*.9||originalPlayback))return media;
+ if(packetAudio)return packetAudio.duration;
+ if(Number.isFinite(media)&&media>0)return media;
  return saved>0?saved:0;
 }
 function recPlaybackDuration(){return playbackTotal(audio.duration,savedPlaybackDuration)}
@@ -395,7 +397,7 @@ function armStamp(){
  syncRecPlayback();
  showReader();
  document.querySelector('.mode[data-mode="mark"]').click();
- pendingStamp={id:playing,seconds:audio.currentTime};
+ pendingStamp={id:playing,seconds:playbackPosition()};
  stampButton.textContent='Cancel';
  stampButton.setAttribute('aria-label','Cancel marking');
  stampHint.textContent=recTimeText(pendingStamp.seconds)+' · Tap the word on the page';
@@ -431,10 +433,9 @@ document.addEventListener('mistake-opened',e=>{
   }catch(err){markStatus('Could not open this recording.',true)}
  };
 });
-// MediaRecorder writes live WebM. Build a temporary duration and seek table
-// from actual packet times. Never overwrite the original IndexedDB recording.
+// Repackage MediaRecorder Opus packets for playback without rewriting saved audio.
 async function indexedRecBlob(blob){
- if(!/webm/i.test(blob.type)||blob.size>64*1024*1024)return blob;
+ if(!/webm|matroska/i.test(blob.type)||blob.size>64*1024*1024)return null;
  const data=new Uint8Array(await blob.arrayBuffer()),view=new DataView(data.buffer);
  const SEG=0x18538067,INFO=0x1549a966,TRACKS=0x1654ae6b,CLUSTER=0x1f43b675;
  function check(ok){if(!ok)throw Error('Unsupported recording layout')}
@@ -460,26 +461,36 @@ async function indexedRecBlob(blob){
  function header(id,len){check(len<0x0fffffff);return [...bytes(id),...bytes(0x10000000+len)]}
  const ebml=element(0),seg=element(ebml.end);
  check(ebml.id===0x1a45dfa3&&seg.id===SEG);
- let info,tracks,base=0,last=-1,step=20,track=0,offset=0;
- const clusters=[],points=[];
+ // Use the Opus TOC to count audio samples. Wall clocks and WebM
+ // timestamps can jump during backgrounding or a pause on Android.
+ function packetMs(k,end){
+  const toc=data[k],config=toc>>3,code=toc&3;
+  const frame=config>=16?[2.5,5,10,20][config%4]:config>=12?[10,20][config%2]:[10,20,40,60][config%4];
+  check(k<end&&(code!==3||k+1<end));
+  const ms=frame*(code===0?1:code===3?data[k+1]&63:2);
+  check(ms>0&&ms<=120);return ms;
+ }
+ let tracks,track=0,lengthMs=0;
+ const packets=[];
  for(let pos=seg.start;pos<data.length;){
   const e=element(pos);pos=e.end;
   if(e.id===INFO){
    for(let i=e.start;i<e.end;){
     const f=element(i);i=f.end;
-    if(f.id===0x4489)return blob;
     if(f.id===0x2ad7b1)check(uint(f)===1000000);
-    check(f.id!==0xbf&&i<=e.end);
+    check(i<=e.end);
    }
-   info=data.subarray(e.start,e.end);
-  }else if(e.id===TRACKS)tracks=data.subarray(e.at,e.end);
+  }else if(e.id===TRACKS){
+   tracks=data.subarray(e.at,e.end);
+   check(new TextDecoder().decode(tracks).includes('A_OPUS'));
+  }
   else if(e.id===CLUSTER){
-   let i=e.start,first=null;
+   let i=e.start;
    while(i<e.end&&i<data.length){
     const f=element(i);
     if(e.end===Infinity&&f.id>0xffffff)break;
     check(f.end<=e.end&&Number.isFinite(f.end));i=f.end;
-    if(f.id===0xe7)base=uint(f);
+
     if(f.id!==0xa3&&f.id!==0xa0)continue;
     let block=f;
     if(f.id===0xa0){
@@ -490,57 +501,109 @@ async function indexedRecBlob(blob){
     const k=block.start;
     check(data[k]>128&&block.end>=k+4);
     track=track||data[k]&127;check(track===(data[k]&127));
-    const time=base+view.getInt16(k+1);
-    if(first===null)first=time;
-    if(last>=0&&time>last&&time-last<=120)step=time-last;
-    last=time;
+    check(!(data[k+3]&6)); // Only un-laced audio blocks
+    packets.push({time:lengthMs,start:k+4,end:block.end});
+    lengthMs+=packetMs(k+4,block.end);
    }
    pos=i;
-   if(first!==null)points.push([Math.max(0,first),offset]);
-   clusters.push(new Uint8Array(header(CLUSTER,i-e.start)),data.subarray(e.start,i));offset+=8+i-e.start;
-  }else check([0x114d9b74,0x1254c367,0xec].includes(e.id)&&Number.isFinite(e.end));
+  }else check(Number.isFinite(e.end));
  }
- check(info&&tracks&&points.length&&last>=0&&points.length<100000);
- const duration=new Uint8Array(8);new DataView(duration.buffer).setFloat64(0,last+step);
- const prefix=new Blob([new Uint8Array(header(INFO,info.length+11)),info,new Uint8Array([0x44,0x89,0x88]),duration,tracks]);
- // Fixed-width cue points keep cluster offsets independent of their values.
- const cues=new Uint8Array(points.length*19);
- const start=prefix.size+8+cues.length;
- points.forEach(([time,relative],i)=>cues.set([0xbb,0x91,0xb3,0x84,...bytes(time),0xb7,0x89,0xf7,0x81,track,0xf1,0x84,...bytes(start+relative)],i*19));
- return new Blob([data.subarray(0,seg.at),new Uint8Array(header(SEG,start+offset)),prefix,new Uint8Array(header(0x1c53bb6b,cues.length)),cues,...clusters],{type:blob.type});
+ check(tracks&&packets.length);
+ // A seek starts a fresh, zero-based stream at the requested packet.
+ // No dependency on the device's WebM seek table or seekable ranges.
+ function from(seconds){
+  let lo=0,hi=packets.length;
+  while(lo+1<hi){const m=(lo+hi)>>1;if(packets[m].time<=seconds*1000)lo=m;else hi=m}
+  const offset=packets[lo].time;
+  const out=new Uint8Array(data.length-packets[lo].start+tracks.length+seg.at+(packets.length-lo)*24+256);
+  let cursor=0;
+  function put(v){out.set(v,cursor);cursor+=v.length}
+  put(data.subarray(0,seg.at));
+  const segment=cursor;cursor+=8;
+  const duration=new Uint8Array(8);new DataView(duration.buffer).setFloat64(0,lengthMs-offset);
+  put(header(INFO,18));put([0x2a,0xd7,0xb1,0x83,0x0f,0x42,0x40,0x44,0x89,0x88]);put(duration);put(tracks);
+  let cluster=-1,base=-1;
+  function finishCluster(){if(cluster>=0)out.set(header(CLUSTER,cursor-cluster-8),cluster)}
+  for(let i=lo;i<packets.length;i++){
+   const p=packets[i],time=Math.round(p.time-offset);
+   if(cluster<0||time-base>=2000){
+    finishCluster();cluster=cursor;cursor+=8;base=time;put([0xe7,0x84,...bytes(base)]);
+   }
+   const rel=time-base;
+   put([0xa3,...bytes(0x10000000+p.end-p.start+4),128|track,rel>>8,rel&255,0x80]);
+   put(data.subarray(p.start,p.end));
+  }
+  finishCluster();out.set(header(SEG,cursor-segment-8),segment);
+  return {blob:new Blob([out.subarray(0,cursor)],{type:'audio/webm;codecs=opus'}),offset:offset/1000};
+ }
+ return {duration:lengthMs/1000,from};
+}
+let packetAudio=null,playbackOffset=0,previewTime=null;
+function playbackPosition(){
+ return previewTime??(playbackOffset+(Number.isFinite(audio.currentTime)?audio.currentTime:0));
+}
+function loadPacketAudio(seconds,resume){
+ const part=packetAudio.from(seconds),old=url;
+ playbackOffset=part.offset;
+ url=URL.createObjectURL(part.blob);
+ audio.src=url;audio.preload='auto';audio.load();setSpeed(playSpeed);
+ if(old)URL.revokeObjectURL(old);
+ if(resume)playCurrent();
+}
+function playCurrent(){
+ const src=url;
+ audio.play().catch(e=>{if(src===url&&playing&&e.name!=='AbortError')toast('Playback could not start. Tap Play to retry.')});
 }
 let playRequest=0,originalPlayback=null;
 async function playRecording(x,canReview,seconds=0){
  const request=++playRequest;
- let source=x.blob;
- try{source=await indexedRecBlob(x.blob)}catch(e){console.warn('Using original audio',e)}
+ let parsed=null;
+ status.textContent='Preparing audio…';
+ try{parsed=await indexedRecBlob(x.blob)}catch(e){console.warn('Using original audio',e)}
  if(request!==playRequest||recorder||opening||start.disabled)return;
- originalPlayback=source!==x.blob?x.blob:null;
+ packetAudio=parsed;originalPlayback=parsed?x.blob:null;
+ status.textContent='';
  stampButton.disabled=!canReview;
- playing=x.id;grip.textContent=x.name||('Juz '+x.j+' P '+x.p);savedPlaybackDuration=Number.isFinite(x.durationMs)&&x.durationMs>0?x.durationMs/1000:Math.max(0,Number(x.duration)||0);url=URL.createObjectURL(source);audio.preload="auto";audio.src=url;
- pendingSeek=seconds>0?seconds:null;
- if(pendingSeek!==null&&audio.readyState>=1){try{audio.currentTime=pendingSeek;pendingSeek=null}catch(e){}}
- recPlayer.hidden=false;syncRecPlayback();g('recSpeedRow').hidden=false;g('recMark').hidden=!canReview;setSpeed(playSpeed);syncMini();audio.play().catch(e=>{if(request===playRequest&&playing===x.id&&e.name!=="AbortError")toast('Playback could not start: '+e.message)});
+ playing=x.id;grip.textContent=x.name||('Juz '+x.j+' P '+x.p);savedPlaybackDuration=Number.isFinite(x.durationMs)&&x.durationMs>0?x.durationMs/1000:Math.max(0,Number(x.duration)||0);
+ audio.muted=false;audio.volume=1;
+ if(packetAudio){
+  if(savedPlaybackDuration>packetAudio.duration+5)toast('Only '+recTimeText(packetAudio.duration)+' of audio was found. The original is unchanged.');
+  loadPacketAudio(seconds,false);
+ }else{
+  pendingSeek=seconds>0?seconds:null;
+  url=URL.createObjectURL(x.blob);audio.preload='auto';audio.src=url;audio.load();
+ }
+ recPlayer.hidden=false;syncRecPlayback();g('recSpeedRow').hidden=false;g('recMark').hidden=!canReview;setSpeed(playSpeed);syncMini();playCurrent();
 }
 function seekReview(seconds){
- if(!playing||recSeek.disabled||!Number.isFinite(seconds))return;
- recSeek.value=String(Math.min(recPlaybackDuration(),Math.max(0,seconds)));
- recSeek.oninput();
+ previewTime=null;
+ if(!playing||!Number.isFinite(seconds))return;
+ const target=Math.min(recPlaybackDuration(),Math.max(0,seconds));
+ if(packetAudio)loadPacketAudio(target,!audio.paused&&!audio.ended);
+ else try{audio.currentTime=target}catch(e){toast('Cannot seek in this audio format.')}
  syncRecPlayback();
 }
-reviewSeek.oninput=()=>seekReview(Number(reviewSeek.value));
-g('reviewBack').onclick=()=>seekReview(audio.currentTime-5);
-g('reviewForward').onclick=()=>seekReview(audio.currentTime+5);
-function syncRecPlayback(){if(!playing)return;const total=recPlaybackDuration(),position=Math.max(0,Number.isFinite(audio.currentTime)?audio.currentTime:0);recSeek.max=String(total>0?total:1);recSeek.value=String(total>0?Math.min(position,total):0);recSeek.disabled=!(total>0&&audio.readyState>=1);g('recElapsed').textContent=recTimeText(position);g('recTotal').textContent=total>0?recTimeText(total):'—';recSeek.setAttribute('aria-valuetext',recTimeText(position)+' of '+recTimeText(total));recPlayPause.textContent=audio.paused||audio.ended?'▶ Play':'Ⅱ Pause';recPlayPause.setAttribute('aria-label',audio.paused||audio.ended?'Play recording':'Pause playback');
+// Preview while dragging. Only rebuild once on release, even on touch screens.
+for(const slider of [reviewSeek,recSeek]){
+ slider.oninput=()=>{previewTime=Number(slider.value);syncRecPlayback()};
+ slider.onchange=()=>seekReview(Number(slider.value));
+ slider.onpointercancel=()=>{previewTime=null;syncRecPlayback()};
+}
+g('reviewBack').onclick=()=>seekReview(playbackPosition()-5);
+g('reviewForward').onclick=()=>seekReview(playbackPosition()+5);
+function syncRecPlayback(){if(!playing)return;const total=recPlaybackDuration(),position=Math.min(total,Math.max(0,playbackPosition()));recSeek.max=String(total>0?total:1);recSeek.value=String(total>0?Math.min(position,total):0);recSeek.disabled=!(total>0&&(packetAudio||audio.readyState>=1));g('recElapsed').textContent=recTimeText(position);g('recTotal').textContent=total>0?recTimeText(total):'—';recSeek.setAttribute('aria-valuetext',recTimeText(position)+' of '+recTimeText(total));recPlayPause.textContent=audio.paused||audio.ended?'▶ Play':'Ⅱ Pause';recPlayPause.setAttribute('aria-label',audio.paused||audio.ended?'Play recording':'Pause playback');
  reviewSeek.max=recSeek.max;reviewSeek.value=recSeek.value;reviewSeek.disabled=recSeek.disabled;
  reviewSeek.setAttribute('aria-valuetext',recSeek.getAttribute('aria-valuetext'));
  g('reviewClock').textContent=recTimeText(position)+' / '+(total>0?recTimeText(total):'—');
  reviewPlay.textContent=audio.paused?'▶ Play':'Ⅱ Pause';
 }
 function resetRecPlayback(){reviewSeek.max='1';reviewSeek.value='0';reviewSeek.disabled=true;savedPlaybackDuration=0;recSeek.max='1';recSeek.value='0';recSeek.disabled=true;g('recElapsed').textContent=g('recTotal').textContent='0:00';recPlayPause.textContent='▶ Play';recPlayPause.setAttribute('aria-label','Play recording');recPlayer.hidden=true}
-function toggleRecPlayback(){if(!playing)return;if(audio.paused||audio.ended){if(audio.ended){try{audio.currentTime=0}catch(e){}}audio.play().catch(e=>{status.textContent='Playback could not start: '+e.message})}else audio.pause()}
+function toggleRecPlayback(){
+ if(!playing)return;
+ if(audio.ended){seekReview(0);playCurrent()}
+ else if(audio.paused)playCurrent();else audio.pause();
+}
 recPlayPause.onclick=toggleRecPlayback;
-recSeek.oninput=()=>{if(!playing||recSeek.disabled)return;const target=Number(recSeek.value);if(Number.isFinite(target)){try{audio.currentTime=target;g('recElapsed').textContent=recTimeText(target)}catch(e){syncRecPlayback()}}};
 audio.addEventListener('loadedmetadata',()=>{if(!playing)return;setSpeed(playSpeed);if(pendingSeek!==null){try{audio.currentTime=pendingSeek;pendingSeek=null}catch(e){}}syncRecPlayback()});
 audio.addEventListener('play',startPlaybackClock);
 audio.addEventListener('pause',stopPlaybackClock);
@@ -555,17 +618,34 @@ audio.addEventListener('error',()=>{
  if(!playing||!audio.error)return;
  if(originalPlayback){
   const old=url;
+  pendingSeek=playbackPosition()||null;
+  packetAudio=null;playbackOffset=0;previewTime=null;
   url=URL.createObjectURL(originalPlayback);originalPlayback=null;
   audio.src=url;URL.revokeObjectURL(old);
   audio.play().catch(()=>{if(audio.src===url&&playing)toast('Tap Play to retry.')});
  }else toast('Could not play this recording. Use Download in Listen to keep a copy.');
 });
-function clearAudio(){playRequest++;originalPlayback=null;stopPlaybackClock();pendingSeek=null;cancelStamp();playing=null;audio.pause();audio.removeAttribute('src');audio.load();resetRecPlayback();g('recSpeedRow').hidden=true;g('recMark').hidden=true;if(url)URL.revokeObjectURL(url);url=null;playing=null;syncMini()}
+function clearAudio(){playRequest++;originalPlayback=null;packetAudio=null;playbackOffset=0;previewTime=null;stopPlaybackClock();pendingSeek=null;cancelStamp();playing=null;audio.pause();audio.removeAttribute('src');audio.load();resetRecPlayback();g('recSpeedRow').hidden=true;g('recMark').hidden=true;if(url)URL.revokeObjectURL(url);url=null;playing=null;syncMini()}
 async function list(){try{const rows=(await op('getAll')).filter(x=>g('recFilter').value==='all'||((x.edition||'original')===edition&&x.j===juz)).sort((a,b)=>b.time-a.time);const root=g('recList');root.replaceChildren();if(!rows.length)root.textContent='No saved recordings yet.';await showDrafts(root);for(const x of rows){const row=document.createElement('div'),label=document.createElement('div');label.className='rec-name';label.textContent=x.name||('Juz '+x.j+' P '+x.p);const details=document.createElement('div');details.className='rec-detail';details.textContent=new Date(x.time).toLocaleString()+' · '+Math.floor(x.duration/60)+':'+String(x.duration%60).padStart(2,'0')+(recPresets[x.preset]?' · '+recPresets[x.preset].name:'')+((x.edition||'original')!==edition?' · '+(x.edition||'original'):'');row.append(label,details);const b=(title,fn)=>{const n=document.createElement('button');n.textContent=title;n.onclick=fn;row.append(n)};b('Play / review',async()=>{if(recorder||opening||start.disabled){status.textContent='Finish saving the current recording first.';return}clearAudio();const targetEdition=x.edition||'original';if(targetEdition!==edition){try{await switchEdition(targetEdition)}catch(e){}}const canReview=edition===targetEdition&&x.p<=count(x.j);if(canReview)goto(x.j,x.p,false);if(recorder||opening||start.disabled)return;playRecording(x,canReview);});b('Download',()=>downloadTake(x.blob,x.name||'Recitation'));b('Delete',async()=>{if(!confirm('Delete this recording? Quran mistake marks will remain.'))return;try{await op('delete',x.id);if(playing===x.id)clearAudio();await list()}catch(e){status.textContent='Could not delete recording.'}});root.append(row)}}catch(e){status.textContent='Recording storage unavailable.'}}
 function minimise(){panel.hidden=true;syncMini();refreshRecWave()}function restore(view=recView){recView=view;panel.hidden=false;g('recRecordView').hidden=view!=='record';g('recListenView').hidden=view!=='listen';g('recHeading').textContent=view==='record'?'New recitation':'Saved recordings';if(view==='record'){g('recName').textContent=(recorder||opening)&&meta?meta.name:recordingName(juz,page);g('recHint').textContent=recorder?(recorder.state==='paused'?'Paused':'Recording'):opening?'Preparing microphone…':'Ready to start'}syncMini();refreshRecWave();if(view==='listen')list()}function selectRecView(view){restore(view)}toggle.onclick=()=>{if(!panel.hidden)minimise();else{if(playing&&!recorder)g('recFilter').value='all';restore(playing&&!recorder?'listen':'record')}};g('recRecordTab').onclick=()=>selectRecView('record');g('recListen').onclick=()=>{if(recView!=='listen'||panel.hidden)g('recFilter').value='all';selectRecView('listen')};g('recHide').onclick=minimise;g('recRestore').onclick=()=>restore(playing&&!recorder?'listen':'record');g('recPause').onclick=toggleRecPlayback;g('recPlaybackStop').onclick=clearAudio;g('recFilter').onchange=list;g('recMark').onclick=armStamp;g('recDeleteAll').onclick=async()=>{if(recorder||opening||start.disabled){status.textContent='Finish saving the current recording first.';return}if(!confirm('Permanently delete all saved recordings from all Quran editions on this device? Mistakes and revision progress will remain.'))return;try{await op('clear');clearAudio();await list();status.textContent='All recordings deleted.'}catch(e){status.textContent='Could not delete recordings.'}};
 function elapsed(){return activeMs+(segmentStart===null?0:performance.now()-segmentStart)}
 function closeSegment(){if(segmentStart!==null){activeMs+=performance.now()-segmentStart;segmentStart=null}}
-function showRecording(){if(!recorder||recorder.state==='inactive')return;const paused=recorder.state==='paused',seconds=Math.floor(elapsed()/1000),time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');status.textContent=(paused?'Paused':'Recording')+' · '+time+(storageWarning?' · '+storageWarning:'');g('recMiniTime').textContent=(paused?'Paused ':'● ')+time;recPause.textContent=miniPause.textContent=paused?'▶ Resume':'Ⅱ Pause';toggle.classList.toggle('paused',paused);toggle.classList.toggle('recording',!paused);g('recHint').textContent=(paused?'Paused':'Recording')+' · '+time;toggle.setAttribute('aria-label',paused?'Recording paused; open recorder':'Recording active; open recorder')}
+function monitorSignal(){
+ const w=recWave;
+ if(!w||recorder?.state!=='recording'){if(w)w.quietSince=null;return}
+ w.analyser.getFloatTimeDomainData(w.buffer);
+ const quiet=w.ctx.state!=='running'||!w.buffer.some(v=>Math.abs(v)>.0001);
+ if(!quiet){w.quietSince=null;w.warned=false;toggle.classList.remove('silent');return}
+ w.quietSince??=performance.now();
+ if(performance.now()-w.quietSince<10000)return;
+ if(!w.warned){
+  w.warned=true;toggle.classList.add('silent');
+  toast('No sound detected for 10 seconds. Check your microphone.');
+  resumeRecEffects();
+ }
+ return true;
+}
+function showRecording(){if(!recorder||recorder.state==='inactive')return;const paused=recorder.state==='paused',seconds=Math.floor(elapsed()/1000),time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');status.textContent=(monitorSignal()?'No sound detected':paused?'Paused':'Recording')+' · '+time+(storageWarning?' · '+storageWarning:'');g('recMiniTime').textContent=(paused?'Paused ':'● ')+time;recPause.textContent=miniPause.textContent=paused?'▶ Resume':'Ⅱ Pause';toggle.classList.toggle('paused',paused);toggle.classList.toggle('recording',!paused);g('recHint').textContent=(paused?'Paused':'Recording')+' · '+time;toggle.setAttribute('aria-label',paused?'Recording paused; open recorder':'Recording active; open recorder')}
 function toggleRecordingPause(){if(!recorder||stop.disabled)return;try{if(recorder.state==='recording'){recorder.pause();closeSegment()}else if(recorder.state==='paused'){recorder.resume();segmentStart=performance.now()}showRecording();refreshRecWave()}catch(e){status.textContent='Could not pause or resume: '+e.message}}
 recPause.onclick=miniPause.onclick=toggleRecordingPause;
 let discardTake=false;
@@ -581,7 +661,7 @@ cancelTake.onclick=()=>{
  }catch(e){discardTake=false;status.textContent=e.message}
 };
 function enableRecordingControls(enabled){start.hidden=enabled;cancelTake.disabled=!enabled;stop.disabled=recPause.disabled=miniPause.disabled=miniStop.disabled=!enabled}
-function resetRecordingControls(){enableRecordingControls(false);toggle.classList.remove('recording','paused','saving');closeRecWave();toggle.setAttribute('aria-label','Open recitation recorder; drag to move');g('recName').textContent=recordingName(juz,page);g('recHint').textContent='Ready to start';recPause.textContent=miniPause.textContent='Ⅱ Pause';syncMini()}
+function resetRecordingControls(){enableRecordingControls(false);toggle.classList.remove('recording','paused','saving','silent');closeRecWave();toggle.setAttribute('aria-label','Open recitation recorder; drag to move');g('recName').textContent=recordingName(juz,page);g('recHint').textContent='Ready to start';recPause.textContent=miniPause.textContent='Ⅱ Pause';syncMini()}
 let recordingIssue='',recEffects=null,recTailTimer=null;
  let recWave=null,recWaveFrame=0;
  function closeRecWave(){
@@ -667,7 +747,13 @@ start.onclick=async()=>{if(opening||recorder||start.disabled)return;opening=true
  try{
   await Promise.all([...chunkWrites]);
   if(discard){await finishTake(info,null,true);status.textContent='Recording discarded.';recNoiseInfo.hidden=true;return}
-  const parts=await readTake(info.id,failedChunks);blob=new Blob(parts,{type:info.mime});
+  const parts=await readTake(info.id,failedChunks);
+  if(parts.length!==chunkSequence)throw Error('Missing audio chunks. Keeping the draft');
+  // Read each stored chunk while the draft is still intact. This catches
+  // unreadable blobs before the transaction that removes the draft.
+  const pieces=[];
+  for(const part of parts)pieces.push(new Blob([await part.arrayBuffer()]));
+  blob=new Blob(pieces,{type:info.mime});
   if(!blob.size)throw Error('Empty recording — check microphone access and try again.');
   await finishTake(info,blob);await list();
   status.textContent=issue?issue+' Available audio saved.':'Saved: '+info.name+(recPresets[info.preset]?' · '+recPresets[info.preset].name:'')+' (on this device).';if(issue)restore();
