@@ -625,17 +625,22 @@ document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textar
 let touch=null, swipeClickUntil=0;
 const swipeStage=$('stage');
 function swipeOwnsHorizontal(){return swipeStage.scrollWidth<=swipeStage.clientWidth;}
+function fullScreenSwipes(){
+ const reader=$('reader');
+ return !!document.fullscreenElement||reader.classList.contains('pseudo-full')||reader.classList.contains('focus-reading');
+}
 function syncSwipeTouchAction(){
  const fits=swipeOwnsHorizontal();
  swipeStage.style.justifyContent=fits?'safe center':'flex-start';
- swipeStage.style.touchAction=fits?'pan-y':'pan-x pan-y';
+ swipeStage.style.touchAction=(fits||fullScreenSwipes())?'pan-y':'pan-x pan-y';
  swipeStage.style.overscrollBehaviorX='contain';
 }
 swipeStage.addEventListener('touchstart',e=>{
  swipeClickUntil=0;
- if(e.touches.length!==1||!swipeOwnsHorizontal()){touch=null;return;}
+ const wide=!swipeOwnsHorizontal();
+ if(e.touches.length!==1||(wide&&!fullScreenSwipes())){touch=null;return;}
  const p=e.touches[0];
- touch={id:p.identifier,x:p.clientX,y:p.clientY,horizontal:false};
+ touch={wide,left:swipeStage.scrollLeft,time:e.timeStamp,id:p.identifier,x:p.clientX,y:p.clientY,horizontal:false};
 },{passive:true});
 swipeStage.addEventListener('touchmove',e=>{
  if(!touch||e.touches.length!==1){touch=null;return;}
@@ -644,11 +649,11 @@ swipeStage.addEventListener('touchmove',e=>{
  if(!touch.horizontal){
   if(Math.abs(dy)>12&&Math.abs(dy)>=Math.abs(dx)){touch=null;return;}
   if(Math.abs(dx)<12||Math.abs(dx)<Math.abs(dy)*1.3)return;
-  if(!swipeOwnsHorizontal()){touch=null;return;}
   if(!e.cancelable){touch=null;return;}
   touch.horizontal=true;
  }
  if(e.cancelable)e.preventDefault();
+ if(touch.wide)swipeStage.scrollLeft=touch.left-dx;
 },{passive:false});
 swipeStage.addEventListener('touchend',e=>{
  if(!touch)return;
@@ -659,7 +664,15 @@ swipeStage.addEventListener('touchend',e=>{
  swipeClickUntil=Date.now()+350;
  const dx=p.clientX-start.x,dy=p.clientY-start.y;
  const threshold=Math.max(42,Math.min(70,swipeStage.clientWidth*.12));
- if(Math.abs(dx)>=threshold&&Math.abs(dx)>Math.abs(dy)*1.3)turn(dx>0?1:-1);
+ if(Math.abs(dx)<threshold||Math.abs(dx)<=Math.abs(dy)*1.3)return;
+ if(start.wide){
+  // Slow drags pan. A flick anywhere or a swipe out from a page edge turns.
+  const elapsed=e.timeStamp-start.time;
+  const flick=elapsed<=350&&Math.abs(dx)>=Math.max(64,elapsed*.45);
+  const edge=dx>0?start.left<=3:start.left>=swipeStage.scrollWidth-swipeStage.clientWidth-3;
+  if(!flick&&!edge)return;
+ }
+ turn(dx>0?1:-1);
 },{passive:false});
 swipeStage.addEventListener('touchcancel',()=>{touch=null;});
 swipeStage.addEventListener('click',e=>{if(Date.now()<swipeClickUntil&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();}},true);
