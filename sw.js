@@ -1,8 +1,8 @@
 'use strict';
-const SHELL='my-hifz-shell-v73', PAGES='my-hifz-offline-pages-v1', SDK='my-hifz-sdk-v1';
+const SHELL='my-hifz-shell-v74', PAGES='my-hifz-offline-pages-v1', SDK='my-hifz-sdk-v1';
 const scope=new URL(self.registration.scope);
 const local=p=>new URL(p,scope).href;
-const shell=['index.html','style.css?v=8','pages.js','app.js?v=43','firebase-sync.js?v=2','offline.js','manifest.webmanifest','icon.svg','smart-revision.js?v=3'].map(local);
+const shell=['index.html','style.css?v=8','pages.js','app.js?v=44','firebase-sync.js?v=2','offline.js','manifest.webmanifest','icon.svg','smart-revision.js?v=3'].map(local);
 self.addEventListener('install',e=>e.waitUntil((async()=>{await (await caches.open(SHELL)).addAll(shell.map(url=>new Request(url,{cache:'reload'})));await self.skipWaiting();})()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 async function cacheFirst(request,name){
