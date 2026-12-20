@@ -624,16 +624,18 @@ $('replaceCurrent').onclick=()=>openReplace(juz);$('replaceJuz').onchange=()=>{$
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||document.querySelector('dialog[open]'))return;if(e.key==='Escape'&&$('reader').classList.contains('pseudo-full')){toggleFull();fullscreenLabel()}if($('reader').hidden)return;if(e.key==='ArrowLeft'){e.preventDefault();turn(1)}if(e.key==='ArrowRight'){e.preventDefault();turn(-1)}if(e.key.toLowerCase()==='f'){e.preventDefault();toggleFull();setTimeout(fullscreenLabel,100)}});// A rightward finger swipe turns forward in an Arabic/RTL book.
 let touch=null, swipeClickUntil=0;
 const swipeStage=$('stage');
-function swipeOwnsHorizontal(){return swipeStage.scrollWidth<=swipeStage.clientWidth+5||(zoom<=1.05&&data.view!=='actual');}
+function swipeOwnsHorizontal(){return swipeStage.scrollWidth<=swipeStage.clientWidth;}
 function syncSwipeTouchAction(){
- const focus=$('reader').classList.contains('focus-reading');
- swipeStage.style.touchAction=(swipeOwnsHorizontal()?'pan-y':'pan-x pan-y')+(focus?'':' pinch-zoom');
+ const fits=swipeOwnsHorizontal();
+ swipeStage.style.justifyContent=fits?'safe center':'flex-start';
+ swipeStage.style.touchAction=fits?'pan-y':'pan-x pan-y';
+ swipeStage.style.overscrollBehaviorX='contain';
 }
 swipeStage.addEventListener('touchstart',e=>{
  swipeClickUntil=0;
- if(e.touches.length!==1){touch=null;return;}
+ if(e.touches.length!==1||!swipeOwnsHorizontal()){touch=null;return;}
  const p=e.touches[0];
- touch={id:p.identifier,x:p.clientX,y:p.clientY,horizontal:false,owns:swipeOwnsHorizontal(),left:swipeStage.scrollLeft,max:Math.max(0,swipeStage.scrollWidth-swipeStage.clientWidth)};
+ touch={id:p.identifier,x:p.clientX,y:p.clientY,horizontal:false};
 },{passive:true});
 swipeStage.addEventListener('touchmove',e=>{
  if(!touch||e.touches.length!==1){touch=null;return;}
@@ -642,8 +644,7 @@ swipeStage.addEventListener('touchmove',e=>{
  if(!touch.horizontal){
   if(Math.abs(dy)>12&&Math.abs(dy)>=Math.abs(dx)){touch=null;return;}
   if(Math.abs(dx)<12||Math.abs(dx)<Math.abs(dy)*1.3)return;
-  const atEdge=dx>0?touch.left<=5:touch.left>=touch.max-5;
-  if(!touch.owns&&!atEdge){touch=null;return;}
+  if(!swipeOwnsHorizontal()){touch=null;return;}
   if(!e.cancelable){touch=null;return;}
   touch.horizontal=true;
  }
@@ -700,8 +701,66 @@ readerReady.then(()=>import('./firebase-sync.js?v=2')).then(m=>m.startCloud({
 // If the cloud module or Google auth hangs, allow the local reader to be used.
 readerReady.finally(()=>setTimeout(unlockReader,3000));
 
-// Focus reader: anchored pinch zoom and double tap; native scrolling pans the page.
-(()=>{const stage=$('stage'),wrap=$('pageWrap');let pinch=null,tap=null,start=null,blocked=0;const focused=()=>$('reader').classList.contains('focus-reading');const distance=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);const center=t=>({x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2});function change(z,x,y){const a=wrap.getBoundingClientRect(),fx=(x-a.left)/a.width,fy=(y-a.top)/a.height;zoom=Math.max(.5,Math.min(5,z));sizePage();const b=wrap.getBoundingClientRect();stage.scrollLeft+=b.left+fx*b.width-x;stage.scrollTop+=b.top+fy*b.height-y;}stage.addEventListener('touchstart',e=>{if(!focused())return;if(e.touches.length===2){e.preventDefault();touch=null;tap=null;start=null;pinch={d:distance(e.touches),z:zoom};blocked=Date.now()+500;}else if(e.touches.length===1){start={x:e.touches[0].clientX,y:e.touches[0].clientY};}},{passive:false});stage.addEventListener('touchmove',e=>{if(!focused()||!pinch||e.touches.length!==2)return;e.preventDefault();const c=center(e.touches);change(pinch.z*distance(e.touches)/Math.max(1,pinch.d),c.x,c.y);blocked=Date.now()+500;},{passive:false});stage.addEventListener('touchend',e=>{if(!focused())return;if(pinch){touch=null;start=null;if(e.touches.length===0)pinch=null;blocked=Date.now()+500;return;}if(!start||e.touches.length)return;const p=e.changedTouches[0],now=Date.now();if(Math.hypot(p.clientX-start.x,p.clientY-start.y)<15&&now>blocked){if(tap&&now-tap.t<330&&Math.hypot(p.clientX-tap.x,p.clientY-tap.y)<35){e.preventDefault();change(zoom>1.05?1:2,p.clientX,p.clientY);tap=null;blocked=now+400;}else tap={t:now,x:p.clientX,y:p.clientY};}start=null;},{passive:false});stage.addEventListener('touchcancel',()=>{pinch=null;start=null;tap=null;touch=null;});stage.addEventListener('click',e=>{if(focused()&&Date.now()<blocked){e.preventDefault();e.stopImmediatePropagation();}},true);stage.addEventListener('dblclick',e=>{if(focused()&&Date.now()>blocked){e.preventDefault();change(zoom>1.05?1:2,e.clientX,e.clientY);}});})();
+// Pinch the page in either layout. Reserve double-tap for focus mode so tools can mark words.
+(()=>{
+ const stage=$('stage'),wrap=$('pageWrap');
+ let pinch=null,tap=null,start=null,blocked=0;
+ const focused=()=>$('reader').classList.contains('focus-reading');
+ const distance=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+ const center=t=>({x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2});
+ function anchor(x,y){
+  const a=wrap.getBoundingClientRect();
+  return {fx:(x-a.left)/(a.width||1),fy:(y-a.top)/(a.height||1)};
+ }
+ function change(z,x,y,point=anchor(x,y)){
+  zoom=Math.max(.5,Math.min(5,z));
+  sizePage();
+  const b=wrap.getBoundingClientRect();
+  stage.scrollLeft+=b.left+point.fx*b.width-x;
+  stage.scrollTop+=b.top+point.fy*b.height-y;
+ }
+ stage.addEventListener('touchstart',e=>{
+  if(e.touches.length===2){
+   if(e.cancelable)e.preventDefault();
+   touch=null;tap=null;start=null;
+   const c=center(e.touches);
+   pinch={d:distance(e.touches),z:zoom,point:anchor(c.x,c.y)};
+   blocked=Date.now()+500;
+  }else if(focused()&&e.touches.length===1){
+   start={x:e.touches[0].clientX,y:e.touches[0].clientY};
+  }
+ },{passive:false});
+ stage.addEventListener('touchmove',e=>{
+  if(!pinch||e.touches.length!==2)return;
+  if(e.cancelable)e.preventDefault();
+  const c=center(e.touches);
+  change(pinch.z*distance(e.touches)/Math.max(1,pinch.d),c.x,c.y,pinch.point);
+  blocked=Date.now()+500;
+ },{passive:false});
+ stage.addEventListener('touchend',e=>{
+  if(pinch){
+   touch=null;start=null;
+   if(e.touches.length===0)pinch=null;
+   blocked=Date.now()+500;return;
+  }
+  if(!focused()||!start||e.touches.length)return;
+  const p=e.changedTouches[0],now=Date.now();
+  if(Math.hypot(p.clientX-start.x,p.clientY-start.y)<15&&now>blocked){
+   if(tap&&now-tap.t<330&&Math.hypot(p.clientX-tap.x,p.clientY-tap.y)<35){
+    if(e.cancelable)e.preventDefault();
+    change(zoom>1.05?1:2,p.clientX,p.clientY);tap=null;blocked=now+400;
+   }else tap={t:now,x:p.clientX,y:p.clientY};
+  }
+  start=null;
+ },{passive:false});
+ stage.addEventListener('touchcancel',()=>{pinch=null;start=null;tap=null;touch=null;});
+ stage.addEventListener('click',e=>{
+  if(Date.now()<blocked){e.preventDefault();e.stopImmediatePropagation();}
+ },true);
+ stage.addEventListener('dblclick',e=>{
+  if(focused()&&Date.now()>blocked){e.preventDefault();change(zoom>1.05?1:2,e.clientX,e.clientY);}
+ });
+})();
 
 function fullJuzLogs(rs){
  const groups=new Map();
