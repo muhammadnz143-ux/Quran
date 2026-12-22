@@ -615,6 +615,7 @@ audio.addEventListener('ended',stopPlaybackClock);
 ['durationchange','timeupdate','seeking','seeked','play','pause','loadeddata','ratechange'].forEach(event=>audio.addEventListener(event,syncRecPlayback));
 audio.addEventListener('ended',()=>{
  if(!playing||!audio.ended)return;
+ savePlaybackSession();
  // Seeking to the end should leave both players available for rewind.
  syncRecPlayback();syncMini();
 });
