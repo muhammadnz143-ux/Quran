@@ -262,7 +262,7 @@ function markStatus(message='',error=false){const status=$('markSaveStatus');sta
 /* Rich mistake notes: plain text remains available for old clients, search and tooltips.
    Only the supported colour/highlight markup is ever restored from storage. */
 const noteOriginal=$('note'), noteEditor=el('div','mistake-rich-note');
-noteEditor.id='note';noteEditor.contentEditable='true';noteEditor.dir='auto';
+noteEditor.id='note';noteEditor.contentEditable='true';noteEditor.dir='auto';noteEditor.lang='';
 noteEditor.setAttribute('role','textbox');noteEditor.setAttribute('aria-multiline','true');
 noteEditor.setAttribute('aria-label','Mistake note');noteEditor.setAttribute('data-placeholder','What do you need to revise?');
 const noteTools=el('div','mistake-note-tools');noteTools.setAttribute('role','toolbar');noteTools.setAttribute('aria-label','Note formatting');
@@ -281,6 +281,20 @@ function previousVerseRef(ref){const [surah,ayah]=ref.split(':').map(Number);ret
 let noteFontSize=24;
 function validNoteSize(v){return Number.isFinite(Number(v))?Math.min(40,Math.max(12,Number(v))):24;}
 const sizeReadout=el('span','','24 px');sizeReadout.style.cssText='align-self:center;font-size:12px';
+let noteDirection='auto';
+const directionButton=button('العربية RTL',()=>{
+ rememberNoteSelection();
+ noteDirection=noteDirection==='rtl'?'auto':'rtl';
+ noteEditor.dir=noteDirection;
+ noteEditor.lang=noteDirection==='rtl'?'ar':'';
+ directionButton.textContent=noteDirection==='rtl'?'Auto direction':'العربية RTL';
+ directionButton.setAttribute('aria-pressed',String(noteDirection==='rtl'));
+ noteEditor.focus();
+});
+directionButton.type='button';directionButton.title='Toggle Arabic right-to-left writing; toggle again for automatic mixed-language direction';
+directionButton.setAttribute('aria-label',directionButton.title);
+directionButton.setAttribute('aria-pressed','false');
+noteTools.append(directionButton);
 function applyNoteSize(v){noteFontSize=validNoteSize(v);noteEditor.style.setProperty('font-size',noteFontSize+'px','important');sizeReadout.textContent=noteFontSize+' px';}
 for(const [label,delta,desc] of [['A−',-2,'Decrease note font'],['A+',2,'Increase note font']]){
  const b=button(label,()=>applyNoteSize(noteFontSize+delta));b.type='button';b.title=desc;b.setAttribute('aria-label',desc);b.addEventListener('pointerdown',e=>{rememberNoteSelection();e.preventDefault();});noteTools.append(b);
@@ -345,6 +359,7 @@ noteEditor.addEventListener('paste',e=>{e.preventDefault();document.execCommand(
 noteEditor.addEventListener('drop',e=>e.preventDefault());
 function loadMistakeNote(m){
  savedNoteSelection=null;
+ noteDirection=m.noteDirection==='rtl'?'rtl':'auto';noteEditor.dir=noteDirection;noteEditor.lang=noteDirection==='rtl'?'ar':'';directionButton.textContent=noteDirection==='rtl'?'Auto direction':'العربية RTL';directionButton.setAttribute('aria-pressed',String(noteDirection==='rtl'));
  verseInput.value=m.verseRef??m.ayahRef??'';
  applyNoteSize(m.noteFontSize??24);
  if(m.noteRich?.text===(m.note||'')&&typeof m.noteRich.html==='string')noteEditor.innerHTML=safeNoteMarkup(m.noteRich.html);
@@ -355,6 +370,7 @@ function storeMistakeNote(m){
  if(ref===null){markStatus('Enter a valid Surah:verse reference, for example 2:30, or leave it empty.',true);verseInput.focus();return false;}
  m.verseRef=ref;
  m.noteFontSize=noteFontSize;
+ m.noteDirection=noteDirection;
  m.note=noteEditor.innerText;
  m.noteRich={text:m.note,html:safeNoteMarkup(noteEditor.innerHTML)};
  return true;
