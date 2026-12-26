@@ -1168,7 +1168,8 @@ miniUpdate();if(!progress.hidden)renderDailyPlan();
    if(!rect.width)return;
    const x=e.clientX;
    const edge=Math.min(64,rect.width*.12);
-   const leftPage=rect.left+rect.width/2>stage.getBoundingClientRect().left+stage.getBoundingClientRect().width/2;
+   const stageRect=stage.getBoundingClientRect();
+   const leftPage=rect.left+rect.width/2<stageRect.left+stageRect.width/2;
    if(leftPage&&x<=rect.left+edge){
      e.preventDefault();e.stopPropagation();document.getElementById('next')?.click();
    }else if(!leftPage&&x>=rect.right-edge){
