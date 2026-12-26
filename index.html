@@ -78,12 +78,12 @@ body:has(#reader.pseudo-full.focus-reading:not([hidden])) main{flex:1 1 0;min-he
 #reader.pseudo-full.focus-reading:not([hidden]){flex:1 1 0;width:100%;min-width:0;min-height:0;height:100%;padding:0;border:0}
 #reader.pseudo-full.focus-reading:not([hidden]) #stage{flex:1 1 0;min-height:0;width:100%;margin:0;padding:0;align-items:safe center}
 #focusQuickControls{display:none}
-body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusQuickControls{display:flex;align-items:center;gap:4px;position:fixed;top:max(6px,env(safe-area-inset-top,0px));right:max(6px,env(safe-area-inset-right,0px));z-index:95;direction:ltr}
-#focusQuickControls>button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:40px;min-height:40px;min-width:36px;padding:4px 7px;border:1px solid #fff8;border-radius:9px;box-shadow:0 1px 5px #0003;background:#214d3ce8;color:#fff;font-size:20px;font-weight:750;line-height:1;white-space:nowrap;touch-action:manipulation}
-#focusQuickControls>button:hover,#focusQuickControls>button:focus-visible{background:#214d3c;color:#fff}
-#focusQuickControls>button:focus-visible{outline:2px solid #fff;outline-offset:2px}
-#focusQuickControls #focusShowTools{font-size:11px;font-weight:700;gap:5px;padding:5px 8px;min-width:0}
-#focusShowTools .tools-icon{font-size:17px;line-height:1}
+body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusQuickControls{display:flex;align-items:center;gap:3px;position:fixed;top:max(6px,env(safe-area-inset-top,0px));right:max(6px,env(safe-area-inset-right,0px));z-index:95;direction:ltr;box-sizing:border-box;padding:3px 5px;border:1px solid #fff8;border-radius:9px;box-shadow:0 1px 5px #0003;background:#214d3ce8;color:#fff}
+#focusQuickControls>button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:28px;min-height:28px;min-width:25px;padding:2px 5px;border:0;border-radius:5px;background:transparent;color:#fff;font-size:18px;font-weight:750;line-height:1;white-space:nowrap;touch-action:manipulation}
+#focusQuickControls>button:hover,#focusQuickControls>button:focus-visible{background:#ffffff25;color:#fff}
+#focusQuickControls>button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#focusQuickControls #focusShowTools{font-size:11px;font-weight:700;gap:5px;padding:3px 6px;min-width:0}
+#focusShowTools .tools-icon{font-size:15px;line-height:1}
 #recDock #recBar{width:30px}
 #recDock #recToggle{min-height:30px;padding:2px 1px}
 #recToggle svg{width:12px;height:23px}
@@ -119,8 +119,6 @@ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusQuickControls{di
 <div id="focusQuickControls" aria-label="Fullscreen reading controls">
 <button id="focusZoomOut" type="button" aria-label="Zoom out" title="Zoom out">−</button>
 <button id="focusZoomIn" type="button" aria-label="Zoom in" title="Zoom in">+</button>
-<button id="focusPagePrevious" type="button" aria-label="Previous page" title="Previous page">→</button>
-<button id="focusPageNext" type="button" aria-label="Next page" title="Next page">←</button>
 <button id="focusShowTools" type="button" aria-label="Show tools" title="Show tools without leaving fullscreen"><span class="tools-icon" aria-hidden="true">☰</span> Show tools</button>
 </div>
 <dialog id="editionDialog"><div class="heading"><h2>Quran edition</h2><button data-close="editionDialog" class="quiet">×</button></div><label>Choose your Quran <select id="editionSelect"><option value="original">Original Quran</option><option value="alahazrat">15-line Qudratullah (Alahazrat)</option><option value="hafizi">15-line Tarteel (previous edition)</option></select></label><p id="alaInfo" role="status" aria-live="polite"></p><p><a href="https://github.com/muhammadnz143-ux/Quran/releases/download/alahazrat-15-line-v1/alahazrat-15-line-quran.zip" target="_blank" rel="noopener">Download all 30 Alahazrat Juz (ZIP)</a> · <a href="https://alahazrat.net/book-category/al-quran-arabic-15-lines/" target="_blank" rel="noopener">Source</a></p><label>Install Alahazrat ZIP for offline reading <input id="alaZip" type="file" accept=".zip,application/zip"></label><hr><p id="hafiziInfo" role="status" aria-live="polite"></p><label>Install previous Tarteel ZIP (optional) <input id="hafiziZip" type="file" accept=".zip,application/zip"></label><p class="small">Import once per device. This does not replace your original Quran. Mistake marks and reading positions are separate for each edition; revision history is shared. A page spanning two Juz is included in both.</p><button data-close="editionDialog" class="primary">Done</button></dialog><dialog id="mistakeDialog" aria-labelledby="mistakeTitle"><div class="eyebrow">HIFZ NOTE</div><div class="heading"><h2 id="mistakeTitle">Mistake details</h2><button id="markDragHandle" class="quiet" type="button" aria-label="Move note; use arrow keys or Home to reset" title="Drag to move note; Home resets position">⠿</button><button data-close="mistakeDialog" class="quiet" aria-label="Close mistake details">×</button></div><p id="mistakeLocation"></p><button type="button" id="replayStamp" hidden></button><label>Note (optional)<textarea id="note" rows="4" placeholder="What do you need to revise?"></textarea></label><div id="reviewActions" hidden><label>Move to page <input type="number" id="movePage" min="1"></label><button id="reviewMark">Confirm position / page</button><p class="small">You can erase and re-mark if the text position has changed.</p></div><p id="markSaveStatus" class="small" role="status" aria-live="polite" hidden></p><div class="actions"><button id="deleteMark" class="danger">Delete mistake</button><button id="saveMark" class="primary">Save mistake</button></div></dialog>
@@ -1158,8 +1156,24 @@ miniUpdate();if(!progress.hidden)renderDailyPlan();
  const bind=(id,target)=>document.getElementById(id)?.addEventListener('click',()=>document.getElementById(target)?.click());
  bind('focusZoomOut','zoomOut');
  bind('focusZoomIn','zoomIn');
- // Quran pages advance right-to-left: the left arrow is Next and the right arrow is Previous.
- bind('focusPageNext','next');
- bind('focusPagePrevious','prev');
+
+ // In two-page reading, use the outside edge of each visible page to turn.
+ const stage=document.getElementById('stage');
+ stage?.addEventListener('click',e=>{
+   if(!stage.classList.contains('two-page-spread'))return;
+   if(e.target.closest('#marks.interactive,#marks2.interactive,button,input,select,textarea,a'))return;
+   const wrap=e.target.closest('#pageWrap,#pageWrap2');
+   if(!wrap||wrap.hidden)return;
+   const rect=wrap.getBoundingClientRect();
+   if(!rect.width)return;
+   const x=e.clientX;
+   const edge=Math.min(64,rect.width*.12);
+   const leftPage=rect.left+rect.width/2>stage.getBoundingClientRect().left+stage.getBoundingClientRect().width/2;
+   if(leftPage&&x<=rect.left+edge){
+     e.preventDefault();e.stopPropagation();document.getElementById('next')?.click();
+   }else if(!leftPage&&x>=rect.right-edge){
+     e.preventDefault();e.stopPropagation();document.getElementById('prev')?.click();
+   }
+ },true);
 })();
 </script></body></html>
