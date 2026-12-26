@@ -1,4 +1,18 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#214d3c"><title>My Hifz · Quran tracker</title><link rel="stylesheet" href="style.css?v=8"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><style>#progress [hidden]{display:none!important}</style><style>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#214d3c"><title>My Hifz · Quran tracker</title><link rel="stylesheet" href="style.css?v=8"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><style>#progress [hidden]{display:none!important}
+/* Mobile and tablet fullscreen: keep only a compact floating Show tools control. */
+@media (max-width:1024px){
+ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusQuickControls{
+  top:auto;right:max(10px,env(safe-area-inset-right,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));
+  left:auto;width:auto;max-width:max-content;padding:2px 4px;gap:0;border-radius:8px;
+ }
+ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusQuickControls #focusZoomOut,
+ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusQuickControls #focusZoomIn{display:none!important}
+ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusQuickControls #focusShowTools{
+  min-width:0;width:auto;height:26px;min-height:26px;padding:2px 5px;gap:3px;font-size:10px;line-height:1;
+ }
+ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusShowTools .tools-icon{font-size:12px}
+}
+</style><style>
 /* Reading-first compact controls. A single scrolling strip replaces the old heading controls. */
 .top{gap:3px;padding:3px 5px;justify-content:space-between;min-height:36px}
 .top nav{margin:0;flex:1;min-width:0;justify-content:safe center;gap:3px;overflow-x:auto}.top nav button{flex:none}.top #libraryBtn{flex:none;background:#e2efe3;color:#214d3c;border-color:#b8d3be;font-weight:750}.top #libraryBtn:focus-visible{outline-color:white}#library .heading{position:sticky;top:-1px;background:white;z-index:2;padding:4px 0;margin-bottom:8px}#library .juz-list{margin-bottom:12px}
