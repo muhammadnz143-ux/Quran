@@ -121,7 +121,18 @@ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusQuickControls{di
 #recDock #recBar{width:30px!important;min-width:30px!important;padding:1px 2px!important}
 #recDock #recToggle{width:100%!important;min-height:30px!important;height:30px!important;padding:2px 1px!important}
 #recDock #recToggle svg{width:12px!important;height:23px!important}
-</style></head><body>
+</style><style>
+/* Make the idle recorder launcher stand out clearly from the Quran page. */
+#recDock #recBar{background:#173f35!important;border:1px solid #f2c66d;box-shadow:0 3px 12px #0005}
+#recDock #recToggle:not(.recording):not(.paused):not(.saving){
+ color:#173f35!important;background:linear-gradient(145deg,#ffe08a,#ffb52e)!important;
+ border:2px solid #fff1c2!important;border-radius:9px!important;
+ box-shadow:0 0 0 2px #d88716,0 3px 10px #0005!important;
+}
+#recDock #recToggle:not(.recording):not(.paused):not(.saving) svg{filter:drop-shadow(0 1px 1px #fff8)}
+#recDock #recToggle:not(.recording):not(.paused):not(.saving):focus-visible{outline:3px solid #fff!important;outline-offset:3px}
+</style>
+</head><body>
 <header class="top"><button id="full" title="Fullscreen (F)">⛶ Full screen</button><button id="libraryBtn" title="Open all 30 Juz" aria-label="Juz library" aria-controls="library">☰ Juz list</button><nav><button id="progressBtn">▦ Progress</button><button id="mistakesBtn">Mistakes <b id="totalBadge">0</b></button></nav><button id="focusRead" aria-pressed="false">Hide tools</button></header>
 <main><aside id="library"><div class="eyebrow">MY QURAN</div><div class="heading"><h2>Juz library</h2><button id="hideLibrary" class="quiet">Hide ×</button></div><div class="libtools"><label for="readingPageColour" style="display:block;width:100%;font-size:12px;font-weight:700">Page colour <select id="readingPageColour" style="width:100%;margin-top:4px"><option value="mint">Mint green (#DBFBF0) — Default</option><option value="freshGreen">Fresh light green (#E5FFCC)</option><option value="bookBeige">Book page beige (#F2E6C9)</option><option value="softOrange">Soft orange page (#F4D1AE)</option><option value="softPink">Soft pink (#E6B6C8)</option><optgroup label="Reading mode"><option value="night">Night mode</option></optgroup></select></label></div><div id="juzList" class="juz-list"></div><div class="libtools"><button id="accountBtn" title="Google sign-in and cloud sync">Account</button><button id="resetJuzStrip">Reset 30-Juz strip</button></div><div class="libtools"><button id="replaceCurrent" class="primary">＋ Replace Juz images</button><button id="importAll">Import complete Quran ZIP</button><input id="allFiles" type="file" accept=".zip" hidden></div><div class="libtools"><button id="downloadQuran" disabled>↓ Download original Quran</button><button id="downloadJuz" disabled>↓ Download original Juz</button><p id="offlineStatus" class="small" role="status">Preparing offline access…</p></div><div class="foot"><p><a id="editionBtn" href="#editionDialog">Switch Quran edition</a></p><b id="librarySyncLabel">Saved on this device</b><p>Sign in from Account in the Juz library to sync your mistakes and revision progress. Replacement scans remain on this device.</p><button id="backup">Download backup</button> <button id="restore">Restore backup</button><input type="file" id="restoreInput" accept=".json,application/json" hidden></div></aside>
 <section class="reader" id="reader"><div class="reader-head"><div><div class="heading"><h1 id="readerTitle" role="button" tabindex="0" title="Open all 30 Juz" aria-label="Open Juz library" aria-controls="library">Juz 1</h1><span class="pill" id="juzMistakes">0 mistakes</span></div></div><div id="remainingJuzStrip" class="remaining-juz-strip" aria-label="Remaining Juz in this Quran round"></div></div>
