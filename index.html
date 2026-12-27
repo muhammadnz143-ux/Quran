@@ -132,6 +132,26 @@ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusQuickControls{di
 #recDock #recToggle:not(.recording):not(.paused):not(.saving) svg{filter:drop-shadow(0 1px 1px #fff8)}
 #recDock #recToggle:not(.recording):not(.paused):not(.saving):focus-visible{outline:3px solid #fff!important;outline-offset:3px}
 </style>
+
+<style>
+/* Final compact fullscreen launcher and Quran-green microphone colours. */
+body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusQuickControls{
+  display:inline-flex!important;width:max-content!important;max-width:calc(100vw - 20px);
+  height:auto!important;min-height:0;padding:2px 4px;gap:2px;border-radius:7px;
+}
+body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusQuickControls #focusShowTools{
+  width:auto!important;min-width:0!important;height:24px!important;min-height:24px!important;
+  padding:2px 5px!important;gap:3px;font-size:10px!important;line-height:1!important;
+}
+body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusShowTools .tools-icon{font-size:12px!important}
+#recDock #recBar{background:#d8f0d5!important;border:1px solid #a5d6a7!important;box-shadow:0 2px 8px #0003!important}
+#recDock #recToggle:not(.recording):not(.paused):not(.saving){
+  color:#14532d!important;background:#c8e6c9!important;
+  border:1px solid #81b78a!important;border-radius:8px!important;
+  box-shadow:inset 0 0 0 1px #ffffff80,0 2px 6px #0002!important;
+}
+#recDock #recToggle:not(.recording):not(.paused):not(.saving) svg{filter:none!important}
+</style>
 </head><body>
 <header class="top"><button id="full" title="Fullscreen (F)">⛶ Full screen</button><button id="libraryBtn" title="Open all 30 Juz" aria-label="Juz library" aria-controls="library">☰ Juz list</button><nav><button id="progressBtn">▦ Progress</button><button id="mistakesBtn">Mistakes <b id="totalBadge">0</b></button></nav><button id="focusRead" aria-pressed="false">Hide tools</button></header>
 <main><aside id="library"><div class="eyebrow">MY QURAN</div><div class="heading"><h2>Juz library</h2><button id="hideLibrary" class="quiet">Hide ×</button></div><div class="libtools"><label for="readingPageColour" style="display:block;width:100%;font-size:12px;font-weight:700">Page colour <select id="readingPageColour" style="width:100%;margin-top:4px"><option value="mint">Mint green (#DBFBF0) — Default</option><option value="freshGreen">Fresh light green (#E5FFCC)</option><option value="bookBeige">Book page beige (#F2E6C9)</option><option value="softOrange">Soft orange page (#F4D1AE)</option><option value="softPink">Soft pink (#E6B6C8)</option><optgroup label="Reading mode"><option value="night">Night mode</option></optgroup></select></label></div><div id="juzList" class="juz-list"></div><div class="libtools"><button id="accountBtn" title="Google sign-in and cloud sync">Account</button><button id="resetJuzStrip">Reset 30-Juz strip</button></div><div class="libtools"><button id="replaceCurrent" class="primary">＋ Replace Juz images</button><button id="importAll">Import complete Quran ZIP</button><input id="allFiles" type="file" accept=".zip" hidden></div><div class="libtools"><button id="downloadQuran" disabled>↓ Download original Quran</button><button id="downloadJuz" disabled>↓ Download original Juz</button><p id="offlineStatus" class="small" role="status">Preparing offline access…</p></div><div class="foot"><p><a id="editionBtn" href="#editionDialog">Switch Quran edition</a></p><b id="librarySyncLabel">Saved on this device</b><p>Sign in from Account in the Juz library to sync your mistakes and revision progress. Replacement scans remain on this device.</p><button id="backup">Download backup</button> <button id="restore">Restore backup</button><input type="file" id="restoreInput" accept=".json,application/json" hidden></div></aside>
