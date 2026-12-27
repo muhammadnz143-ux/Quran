@@ -151,6 +151,27 @@ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusShowTools .tools
   box-shadow:inset 0 0 0 1px #ffffff80,0 2px 6px #0002!important;
 }
 #recDock #recToggle:not(.recording):not(.paused):not(.saving) svg{filter:none!important}
+
+/* Tablet/mobile fullscreen: keep the Show tools launcher compact and truly corner-floating. */
+@media (max-width:1024px){
+ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusQuickControls{
+  position:fixed!important;top:auto!important;right:max(12px,env(safe-area-inset-right,0px))!important;
+  bottom:max(12px,env(safe-area-inset-bottom,0px))!important;left:auto!important;
+  width:max-content!important;min-width:0!important;max-width:calc(100vw - 24px)!important;
+  height:auto!important;min-height:0!important;flex:0 0 auto!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  padding:3px 5px!important;gap:2px!important;border-radius:8px!important;
+ }
+ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusQuickControls #focusShowTools{
+  display:inline-flex!important;width:auto!important;min-width:0!important;max-width:none!important;
+  height:28px!important;min-height:28px!important;padding:3px 7px!important;
+  font-size:11px!important;line-height:1!important;white-space:nowrap!important;
+ }
+ body:has(#reader.pseudo-full.focus-reading:not([hidden])) #focusShowTools .tools-icon{font-size:14px!important}
+}
+/* Slightly enlarge the floating microphone for easier tapping on tablets. */
+#recDock #recToggle{width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important;padding:3px!important}
+#recDock #recToggle svg,#recToggle svg{width:16px!important;height:27px!important}
 </style>
 </head><body>
 <header class="top"><button id="full" title="Fullscreen (F)">⛶ Full screen</button><button id="libraryBtn" title="Open all 30 Juz" aria-label="Juz library" aria-controls="library">☰ Juz list</button><nav><button id="progressBtn">▦ Progress</button><button id="mistakesBtn">Mistakes <b id="totalBadge">0</b></button></nav><button id="focusRead" aria-pressed="false">Hide tools</button></header>
