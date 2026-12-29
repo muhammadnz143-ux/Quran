@@ -1023,7 +1023,7 @@ function renderDailyPlan(){
  root.append(renderTenDayFigure(tenDayLogs(now),oldTiles));
  const monthlyRows=fullJuzLogs(logs.filter(r=>{const k=dayKey(new Date(r.time));return k>=dayKey(month)&&k<=today})),monthlyCoverage=quranCoverage(monthlyRows,Math.max(1,Math.ceil(daily*monthDays/30)));
  const coverageBox=el('section','goal-coverage');coverageBox.append(el('h2','','Monthly Quran coverage'),el('small','','Distinct Juz per complete Quran · independent of activity target'));
- for(let cycle=1;cycle<=Math.max(1,Math.ceil(daily*monthDays/30));cycle++){const n=monthlyCoverage.counts.filter(x=>x>=cycle).length,p=el('progress');p.max=30;p.value=n;p.style.width='100%';coverageBox.append(el('div','','Quran '+cycle+' · '+n+'/30 distinct Juz'),p);}
+ for(let cycle=1;cycle<=Math.max(1,Math.ceil(daily*monthDays/30));cycle++){const n=monthlyCoverage.counts.filter(x=>x>=cycle).length;coverageBox.append(el('div','','Quran '+cycle+' · '+n+'/30 distinct Juz'));}
  coverageBox.append(el('strong','',monthlyCoverage.complete+' complete Quran'+(monthlyCoverage.complete===1?'':'s')));root.append(coverageBox);
  const logging=el('label','','Unplanned Juz logging mode ');logging.append(activitySelect);root.append(logging);
  renderReaderTasks();
