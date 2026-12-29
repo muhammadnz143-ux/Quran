@@ -98,3 +98,23 @@ main{width:100%;max-width:none;flex:1;min-height:0;padding:0;gap:0;display:flex;
 @media(max-width:740px){.weekly-blocks{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.weekly-journey{grid-template-columns:minmax(0,1fr) 23px minmax(0,1fr);gap:4px}.weekly-arrow{font-size:22px}.weekly-legend{gap:8px}.goal-task-columns{grid-template-columns:1fr}.goal-card{padding:9px 4px}}
 @media(max-width:420px){.weekly-blocks{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.weekly-figure{padding:9px}.weekly-pile{padding:6px}.goal-charts{gap:4px}.goal-card small{font-size:10px}.goal-count{font-size:14px}.goal-controls{gap:5px}.goal-box{padding:10px!important}.weekly-block-number{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.weekly-block{transition:none!important}}
+
+/* Compact, high-contrast marking controls beside the Juz title. */
+.reader-title-actions{display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:nowrap}
+.reader-mark-actions{display:flex;align-items:center;gap:4px;min-width:0}
+.reader-mark-actions button{min-height:34px;padding:5px 9px;border:2px solid transparent;border-radius:8px;font-size:clamp(10px,1.35vw,13px);font-weight:900;letter-spacing:.15px;line-height:1.05;white-space:nowrap;box-shadow:0 1px 3px #0002;touch-action:manipulation}
+#markModeBtn{background:#ffcf4a;color:#422900;border-color:#b77908}
+#eraseModeBtn{background:#f5b5b5;color:#711c1c;border-color:#b91c1c}
+#mutashModeBtn{background:#d9c4ff;color:#45206e;border-color:#7541a5}
+.reader-mark-actions button[aria-pressed="true"]{outline:3px solid #173f35;outline-offset:1px;filter:saturate(1.2)}
+#mutashModeBtn[aria-pressed="true"]{outline-color:#7541a5}
+.mark.mutash-marker{height:7px!important;width:2.1%!important;min-width:7px!important;max-width:13px;border-radius:3px;background:#a855f7!important;border:1px solid #581c87;box-shadow:0 1px 3px #30104b80!important}
+.mutash-picker{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.mutash-picker label{display:grid;gap:4px;font-weight:750;font-size:13px;min-width:0}
+.mutash-picker select{width:100%;min-width:0;min-height:42px;padding:7px;border:1px solid #9878bd;border-radius:8px;background:#fff;color:#27123e;font-size:14px}
+.mutash-note-label{display:grid;gap:5px;font-weight:750}
+#mutashNote{width:100%;min-height:115px;padding:10px;border:1px solid #9878bd;border-radius:9px;font:16px/1.5 inherit;resize:vertical}
+#mutashDialog{border-color:#9878bd}
+#mutashDialog .eyebrow{color:#7541a5}
+@media(max-width:520px){.reader-title-actions{gap:4px}.reader-mark-actions{gap:3px}.reader-mark-actions button{min-height:32px;padding:4px 6px;font-size:10px;letter-spacing:0}.reader-head .pill{display:none}.mutash-picker{grid-template-columns:1fr 1fr;gap:6px}.mutash-picker select{font-size:13px;padding:5px;min-height:40px}}
+@media(max-width:370px){.reader-mark-actions button{padding:4px 5px;font-size:9px}.reader-title-actions{gap:3px}}
