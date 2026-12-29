@@ -121,3 +121,11 @@ main{width:100%;max-width:none;flex:1;min-height:0;padding:0;gap:0;display:flex;
 
 /* Header buttons replace the former duplicate toolbar mode switch. */
 .toolbar .seg[aria-label="Reader mode"]{display:none!important}
+
+/* Mutashabihat note and current-Juz list controls. */
+.reader-mark-actions button{padding:4px 7px}
+.reader-mark-actions #currentJuzMutashBtn{background:#e5f1e5;color:#214d3c;border:1px solid #91ad95;padding:4px 6px;font-size:clamp(9px,1.1vw,11px)}
+@media(max-width:520px){.reader-mark-actions button{padding:4px 5px;font-size:9.5px}.reader-mark-actions #currentJuzMutashBtn{padding:4px 5px;font-size:9px}}
+.reader .page-nav{flex:0 0 auto;min-height:48px;box-sizing:border-box;padding-top:3px;padding-bottom:max(4px,env(safe-area-inset-bottom,0px));overflow:visible}
+.reader .page-nav .reader-task-number{height:32px;min-height:30px}
+.reader .reader-nav-center button{min-height:30px;padding-block:3px}
