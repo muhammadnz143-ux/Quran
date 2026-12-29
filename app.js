@@ -267,8 +267,13 @@ noteEditor.setAttribute('role','textbox');noteEditor.setAttribute('aria-multilin
 noteEditor.setAttribute('aria-label','Mistake note');noteEditor.setAttribute('data-placeholder','What do you need to revise?');
 const noteTools=el('div','mistake-note-tools');noteTools.setAttribute('role','toolbar');noteTools.setAttribute('aria-label','Note formatting');
 const noteLabel=noteOriginal.parentElement;noteLabel.replaceWith(el('div','mistake-note-label','Note (optional)'),noteTools,noteEditor);
-const verseLabel=el('label','','Mistaken verse (optional, e.g. 2:30)');
-const verseInput=el('input');verseInput.type='text';verseInput.id='mistakeVerseRef';verseInput.placeholder='2:30';verseInput.dir='ltr';verseInput.autocomplete='off';verseInput.maxLength=16;verseLabel.htmlFor=verseInput.id;verseLabel.append(verseInput);noteTools.previousElementSibling.before(verseLabel);
+const verseLabel=el('div','mistake-verse-picker');
+verseLabel.append(el('label','','Mistaken verse (optional)'));
+const verseSurah=el('select');verseSurah.id='mistakeSurah';verseSurah.setAttribute('aria-label','Surah');
+const verseAyah=el('select');verseAyah.id='mistakeAyah';verseAyah.setAttribute('aria-label','Ayah');
+verseLabel.append(verseSurah,verseAyah);
+const verseInput=el('input');verseInput.type='hidden';verseInput.id='mistakeVerseRef';verseLabel.append(verseInput);
+noteTools.previousElementSibling.before(verseLabel);
 const verseCounts=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
 function normalizeVerseRef(raw){
  const v=String(raw||'').trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776));
@@ -278,6 +283,28 @@ function normalizeVerseRef(raw){
  return +m[1]+':'+ +m[2];
 }
 function previousVerseRef(ref){const [surah,ayah]=ref.split(':').map(Number);return ayah>1?surah+':'+(ayah-1):surah>1?(surah-1)+':'+verseCounts[surah-2]:'';}
+const surahNames=['Al-Fatihah','Al-Baqarah','Aal-E-Imran','An-Nisa','Al-Maidah','Al-Anam','Al-Araf','Al-Anfal','At-Tawbah','Yunus','Hud','Yusuf','Ar-Rad','Ibrahim','Al-Hijr','An-Nahl','Al-Isra','Al-Kahf','Maryam','Ta-Ha','Al-Anbiya','Al-Hajj','Al-Muminun','An-Nur','Al-Furqan','Ash-Shuara','An-Naml','Al-Qasas','Al-Ankabut','Ar-Rum','Luqman','As-Sajdah','Al-Ahzab','Saba','Fatir','Ya-Sin','As-Saffat','Sad','Az-Zumar','Ghafir','Fussilat','Ash-Shura','Az-Zukhruf','Ad-Dukhan','Al-Jathiyah','Al-Ahqaf','Muhammad','Al-Fath','Al-Hujurat','Qaf','Adh-Dhariyat','At-Tur','An-Najm','Al-Qamar','Ar-Rahman','Al-Waqiah','Al-Hadid','Al-Mujadilah','Al-Hashr','Al-Mumtahanah','As-Saff','Al-Jumuah','Al-Munafiqun','At-Taghabun','At-Talaq','At-Tahrim','Al-Mulk','Al-Qalam','Al-Haqqah','Al-Maarij','Nuh','Al-Jinn','Al-Muzzammil','Al-Muddaththir','Al-Qiyamah','Al-Insan','Al-Mursalat','An-Naba','An-Naziat','Abasa','At-Takwir','Al-Infitar','Al-Mutaffifin','Al-Inshiqaq','Al-Buruj','At-Tariq','Al-Ala','Al-Ghashiyah','Al-Fajr','Al-Balad','Ash-Shams','Al-Layl','Ad-Duha','Ash-Sharh','At-Tin','Al-Alaq','Al-Qadr','Al-Bayyinah','Az-Zalzalah','Al-Adiyat','Al-Qariah','At-Takathur','Al-Asr','Al-Humazah','Al-Fil','Quraysh','Al-Maun','Al-Kawthar','Al-Kafirun','An-Nasr','Al-Masad','Al-Ikhlas','Al-Falaq','An-Nas'];
+const juzSurahRanges=[[1,2],[2,2],[2,3],[3,4],[4,4],[4,5],[5,6],[6,7],[7,8],[8,9],[11,12],[12,14],[15,16],[17,18],[18,20],[21,22],[23,25],[25,27],[27,29],[29,33],[33,36],[36,39],[39,41],[41,45],[46,51],[51,57],[58,66],[67,77],[78,114],[1,114]];
+function refreshAyahOptions(selected=1){
+ const n=Number(verseSurah.value)||1;verseAyah.replaceChildren();
+ for(let a=1;a<=verseCounts[n-1];a++){const o=el('option','',String(a));o.value=String(a);verseAyah.append(o);}
+ verseAyah.value=String(Math.min(verseCounts[n-1],Math.max(1,Number(selected)||1)));
+ syncVerseRef();
+}
+function syncVerseRef(){verseInput.value=verseSurah.value&&verseAyah.value?verseSurah.value+':'+verseAyah.value:'';}
+function refreshSurahOptions(juzNumber=1,selectedRef=''){
+ const [first,last]=juzSurahRanges[Math.min(30,Math.max(1,Number(juzNumber)||1))-1]||[1,114];
+ const parsed=normalizeVerseRef(selectedRef)||'';
+ const selectedSurah=parsed?Number(parsed.split(':')[0]):first;
+ verseSurah.replaceChildren();
+ for(let n=first;n<=last;n++){const o=el('option','',n+'. '+surahNames[n-1]);o.value=String(n);verseSurah.append(o);}
+ verseSurah.value=String(selectedSurah>=first&&selectedSurah<=last?selectedSurah:first);
+ const selectedAyah=parsed&&Number(parsed.split(':')[0])===Number(verseSurah.value)?Number(parsed.split(':')[1]):1;
+ refreshAyahOptions(selectedAyah);
+}
+verseSurah.addEventListener('change',()=>refreshAyahOptions(1));
+verseAyah.addEventListener('change',syncVerseRef);
+
 let noteFontSize=24;
 function validNoteSize(v){return Number.isFinite(Number(v))?Math.min(40,Math.max(12,Number(v))):24;}
 const sizeReadout=el('span','','24 px');sizeReadout.style.cssText='align-self:center;font-size:12px';
@@ -302,6 +329,7 @@ for(const [label,delta,desc] of [['A−',-2,'Decrease note font'],['A+',2,'Incre
 noteTools.append(sizeReadout);
 const noteCSS=el('style');
 noteCSS.textContent='.mistake-note-label{font-weight:700;margin:8px 0 4px}.mistake-note-tools{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}.mistake-note-tools button{min-height:40px;padding:5px 10px;font-size:15px;font-weight:700;border:1px solid #94a3b8;background:white;color:black;border-radius:7px}.mistake-note-tools button:focus-visible,.mistake-rich-note:focus-visible{outline:2px solid #2563eb;outline-offset:2px}.mistake-rich-note,.mistake-note-preview{font-family:"Noto Naskh Arabic","Noto Sans Arabic","Traditional Arabic",Arial,sans-serif;font-size:24px!important;font-weight:700;line-height:1.8;color:#000;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;unicode-bidi:plaintext}.mistake-rich-note{min-height:130px;max-height:32dvh;overflow:auto;border:1px solid #94a3b8;border-radius:9px;padding:10px;caret-color:#000}.mistake-rich-note:empty:before{content:attr(data-placeholder);color:#64748b;font-size:15px;font-weight:400;pointer-events:none}.mistake-note-preview{display:block;margin:4px 0;padding:4px 6px;border-radius:5px;font-size:22px!important}.mistake-note-preview span{font:inherit}';
+noteCSS.textContent+='.mistake-verse-picker{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0}.mistake-verse-picker>label{grid-column:1/-1;font-weight:700}.mistake-verse-picker select{width:100%;min-width:0;min-height:42px;padding:7px;border:1px solid #94a3b8;border-radius:7px;background:#fff;color:#111;font-size:15px}';
 document.head.append(noteCSS);
 const notePalette={'black':'#000000','#000':'#000000','#000000':'#000000','rgb(0,0,0)':'#000000','red':'#b91c1c','#b91c1c':'#b91c1c','rgb(185,28,28)':'#b91c1c','green':'#166534','#15803d':'#166534','rgb(21,128,61)':'#166534','#166534':'#166534','rgb(22,101,52)':'#166534','purple':'#6b21a8','#6b21a8':'#6b21a8','rgb(107,33,168)':'#6b21a8'};
 const noteYellow='#ffff00',noteGreen='#c8f7c5',noteBlue='#cce8ff';
@@ -360,7 +388,7 @@ noteEditor.addEventListener('drop',e=>e.preventDefault());
 function loadMistakeNote(m){
  savedNoteSelection=null;
  noteDirection=m.noteDirection==='rtl'?'rtl':'auto';noteEditor.dir=noteDirection;noteEditor.lang=noteDirection==='rtl'?'ar':'';directionButton.textContent=noteDirection==='rtl'?'Auto direction':'العربية RTL';directionButton.setAttribute('aria-pressed',String(noteDirection==='rtl'));
- verseInput.value=m.verseRef??m.ayahRef??'';
+ refreshSurahOptions(m.j,m.verseRef??m.ayahRef??'');
  applyNoteSize(m.noteFontSize??24);
  if(m.noteRich?.text===(m.note||'')&&typeof m.noteRich.html==='string')noteEditor.innerHTML=safeNoteMarkup(m.noteRich.html);
  else noteEditor.textContent=m.note||'';
