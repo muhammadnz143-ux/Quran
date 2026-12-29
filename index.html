@@ -1242,22 +1242,17 @@ miniUpdate();if(!progress.hidden)renderDailyPlan();
  bind('focusZoomOut','zoomOut');
  bind('focusZoomIn','zoomIn');
 
- // In two-page reading, use the outside edge of each visible page to turn.
+ // Tap the outer left/right edges of the Quran reading area to turn pages.
+ // Quran pages are read right-to-left: left edge = next page, right edge = previous page.
  const stage=document.getElementById('stage');
  stage?.addEventListener('click',e=>{
-   if(!stage.classList.contains('two-page-spread'))return;
-   if(e.target.closest('#marks.interactive,#marks2.interactive,button,input,select,textarea,a'))return;
-   const wrap=e.target.closest('#pageWrap,#pageWrap2');
-   if(!wrap||wrap.hidden)return;
-   const rect=wrap.getBoundingClientRect();
+   if(e.target.closest('#marks.interactive,#marks2.interactive,button,input,select,textarea,a,[role="button"]'))return;
+   const rect=stage.getBoundingClientRect();
    if(!rect.width)return;
-   const x=e.clientX;
-   const edge=Math.min(64,rect.width*.12);
-   const stageRect=stage.getBoundingClientRect();
-   const leftPage=rect.left+rect.width/2<stageRect.left+stageRect.width/2;
-   if(leftPage&&x<=rect.left+edge){
+   const edge=Math.min(76,Math.max(48,rect.width*.10));
+   if(e.clientX<=rect.left+edge){
      e.preventDefault();e.stopPropagation();document.getElementById('next')?.click();
-   }else if(!leftPage&&x>=rect.right-edge){
+   }else if(e.clientX>=rect.right-edge){
      e.preventDefault();e.stopPropagation();document.getElementById('prev')?.click();
    }
  },true);
