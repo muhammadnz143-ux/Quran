@@ -118,3 +118,6 @@ main{width:100%;max-width:none;flex:1;min-height:0;padding:0;gap:0;display:flex;
 #mutashDialog .eyebrow{color:#7541a5}
 @media(max-width:520px){.reader-title-actions{gap:4px}.reader-mark-actions{gap:3px}.reader-mark-actions button{min-height:32px;padding:4px 6px;font-size:10px;letter-spacing:0}.reader-head .pill{display:none}.mutash-picker{grid-template-columns:1fr 1fr;gap:6px}.mutash-picker select{font-size:13px;padding:5px;min-height:40px}}
 @media(max-width:370px){.reader-mark-actions button{padding:4px 5px;font-size:9px}.reader-title-actions{gap:3px}}
+
+/* Header buttons replace the former duplicate toolbar mode switch. */
+.toolbar .seg[aria-label="Reader mode"]{display:none!important}
