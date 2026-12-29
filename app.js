@@ -963,7 +963,7 @@ function renderTenDayFigure(rows,oldTiles){
  const figure=el('section','weekly-figure'),head=el('div','weekly-figure-head'),info=el('div');
  info.append(el('h2','','Quran coverage · Last 10 days'),el('p','',done.length+' of 30 distinct Juz completed · '+rows.length+' total readings / revisions'));
  head.append(info,el('strong','weekly-percent',Math.round(done.length/30*100)+'%'));figure.append(head);
- const bar=el('div','weekly-cover-track'),fill=el('div');fill.style.width=done.length/30*100+'%';bar.append(fill);figure.append(bar);
+ /* Numeric coverage is clearer than a decorative progress bar. */
  const layout=el('div','weekly-journey');
  function pile(title,list,side,sub){const panel=el('section','weekly-pile '+side),heading=el('div','weekly-pile-heading'),grid=el('div','weekly-blocks');heading.append(el('div','',title),el('strong','',String(list.length)));panel.append(heading,el('small','',sub),grid);
  for(const x of list){const t=el('div','weekly-block '+(side==='remaining'?'unread':x.n&&x.m?'both':x.m?'manzil':'nazirah'));t.dataset.weekJuz=String(x.j);t.dataset.side=side;t.title='Juz '+x.j+(side==='remaining'?' · not yet completed':' · Nazira '+x.n+' · Manzil '+x.m);t.setAttribute('aria-label',t.title);t.append(el('span','weekly-block-number',String(x.j)));if(side==='complete'&&x.n+x.m>1)t.append(el('small','weekly-repeat','×'+(x.n+x.m)));grid.append(t);}
