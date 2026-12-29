@@ -628,8 +628,8 @@ function renderMonthlyProgress(){
  records.forEach((byMode,i)=>{const counts=modes.map(v=>{const qs=byMode[v];qs.forEach(q=>q.sort((a,b)=>a-b));return Math.min(...qs.map(q=>q.length))});const n=counts.reduce((a,b)=>a+b,0);total+=n;if(n>0)met++;
  const b=button('',()=>{details.replaceChildren(el('h3','','Juz '+(i+1)+' · '+n+' completed'),el('p','','Complete readings and revisions this month'));modes.forEach((v,j)=>{details.append(el('strong','',activityNames[v]+': '+counts[j]));for(let k=0;k<counts[j];k++){const d=new Date(Math.max(...byMode[v].map(q=>q[k].getTime())));details.append(el('div','',d.toLocaleString()))}});details.scrollIntoView({block:'nearest'});});b.style.cssText='background:'+colorFor(n)+';color:white;border:0;border-radius:10px;padding:10px 2px;display:flex;flex-direction:column;align-items:center;gap:4px';b.setAttribute('aria-label','Juz '+(i+1)+': '+n+' completions');b.append(el('strong','','Juz '+(i+1)),el('strong','',String(n)));const dots=el('span','','●'.repeat(Math.min(n,scaleMax,8))+(n>scaleMax?' +':''));dots.style.cssText='font-size:10px;letter-spacing:2px';b.append(dots);grid.append(b)});
  const summary=el('div');summary.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0';for(const [value,label] of [[total+'/'+monthTarget,'Activity target'],[Math.max(0,monthTarget-total),'Remaining'],[met+'/30','Distinct Juz read']]){const box=el('div');box.style.cssText='border:1px solid #15803d55;border-radius:10px;padding:10px 4px;text-align:center';const num=el('strong','',String(value));num.style.cssText='display:block;font-size:1.3em';box.append(num,el('small','',label));summary.append(box)}
- const track=el('div');track.style.cssText='height:9px;border-radius:8px;background:#8884;overflow:hidden;margin-bottom:12px';const fill=el('div');fill.style.cssText='height:100%;background:#16a34a;width:'+Math.min(100,total/monthTarget*100)+'%';track.append(fill);
- cal.append(summary,track,el('p','small',total+' total complete readings and revisions · Tap a Juz for details'),grid);
+ 
+ cal.append(summary,el('p','small',total+' total complete readings and revisions · Tap a Juz for details'),grid);
  const legend=el('div');legend.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:12px 0';['Unread','Read','Revised','Multiple completions','High activity'].forEach((label,i)=>{const item=el('span','',label);item.style.cssText='background:'+colors[i]+';color:white;padding:5px 8px;border-radius:5px';legend.append(item)});cal.append(legend,details);
 }
 function showProgress(){if(document.fullscreenElement)document.exitFullscreen();$('reader').classList.remove('pseudo-full');document.body.style.overflow='';$('reader').hidden=true;$('progress').hidden=false;renderProgress();if(innerWidth<=800)$('library').hidden=true}
@@ -994,8 +994,8 @@ function renderDailyPlan(){
    const remaining=Math.max(0,total-actual),percent=Math.round(100*Math.min(actual,total)/total);
    const c=el('div','goal-card'),ring=el('div','goal-ring'),nazPct=Math.min(100,100*ns[0]/total),manPct=Math.min(100,nazPct+100*ns[1]/total);
    ring.style.background='conic-gradient(#098e89 0 '+nazPct+'%,#8964ce '+nazPct+'% '+manPct+'%,#e8ebe8 '+manPct+'% 100%)';
-   ring.append(el('strong','',percent+'%'));
-   c.append(el('strong','goal-period',label),ring,el('div','goal-count',actual+'/'+total+' Juz'),el('small','',remaining?remaining+' left':actual>total?'Target exceeded by '+(actual-total):'Target reached ✓'),el('small','', 'Nazira '+ns[0]+'/'+goal.nazirah*days+' · Manzil '+ns[1]+'/'+goal.manzil*days));
+   ring.remove();
+   c.append(el('strong','goal-period',label),el('div','goal-count',actual+'/'+total+' Juz'),el('small','',remaining?remaining+' left':actual>total?'Target exceeded by '+(actual-total):'Target reached ✓'),el('small','', 'Nazira '+ns[0]+'/'+goal.nazirah*days+' · Manzil '+ns[1]+'/'+goal.manzil*days));
    if(days>1)c.append(el('small','',quranCoverage(rows,1).complete+' complete Quran'+(quranCoverage(rows,1).complete===1?'':'s')));
    charts.append(c);
  }
