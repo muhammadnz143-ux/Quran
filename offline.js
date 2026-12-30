@@ -4,7 +4,23 @@
  const CACHE='my-hifz-offline-pages-v1';
  const paths=j=>ORIGINAL[j].map(name=>new URL('quran/'+j+'/'+encodeURIComponent(name),document.baseURI).href);
  const all=Object.keys(ORIGINAL).flatMap(paths);
- let busy=false,ready=false;
+ let busy=false,ready=false,installPrompt=null;
+ const installButton=byId('installApp'),installStatus=byId('installStatus');
+ const installed=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+ if(installed()){installStatus.textContent='My Hifz is installed on this device.';installButton.hidden=true;}
+ window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();installPrompt=event;installButton.hidden=false;
+  installStatus.textContent='Ready to install on your home screen.';
+ });
+ installButton?.addEventListener('click',async()=>{
+  if(!installPrompt){installStatus.textContent='In Chrome, open ⋮ menu and choose “Install app” or “Add to Home screen”.';return;}
+  installButton.disabled=true;
+  try{installPrompt.prompt();const choice=await installPrompt.userChoice;installStatus.textContent=choice.outcome==='accepted'?'Installation accepted. Look for My Hifz on your home screen.':'Installation cancelled.';if(choice.outcome==='accepted')installButton.hidden=true;}
+  catch(e){installStatus.textContent='To install, use Chrome ⋮ menu → Install app.';}
+  finally{installPrompt=null;installButton.disabled=false;}
+ });
+ window.addEventListener('appinstalled',()=>{installButton.hidden=true;installStatus.textContent='My Hifz installed successfully.'});
+
  const refresh=async()=>{
   if(busy)return;
   download.disabled=current.disabled=!ready||!navigator.onLine;
