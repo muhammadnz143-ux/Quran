@@ -1,6 +1,6 @@
 {
   "id": "./",
-  "name": "My Hifz – Quran Tracker",
+  "name": "My Hifz – Quran Memorisation",
   "short_name": "My Hifz",
   "start_url": "./",
   "scope": "./",
@@ -12,7 +12,9 @@
       "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
-  ]
+  ],
+  "description": "Quran reading, Hifz progress, mistake markers and recitation review.",
+  "orientation": "any"
 }
